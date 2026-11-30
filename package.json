@@ -1,6 +1,6 @@
 {
   "name": "kubuddy",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "KuBuddy 官网与文档：产品主页 · 使用文档 · 版本发布记录 · K8s 部署清单",

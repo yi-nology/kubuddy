@@ -128,6 +128,9 @@ function indexPage(releases) {
     )
     .join('\n')
 
+  // 示例版本号取**最新一次发布**的真实值，不写死 —— 写死就会与 releases.json 漂移。
+  const latest = releases[0]
+
   return `---
 title: 版本发布记录
 ---
@@ -151,8 +154,8 @@ KuBuddy 有两个版本号，**语义不同、互不混淆**：
 
 | 名称 | 含义 | 出现在哪 |
 | --- | --- | --- |
-| **产品版本**（如 **v0.1.0**） | KuBuddy 自己的发布版本 | 服务端 \`platform.version\`、备份导出 \`metadata.kubuddyVersion\`、登录页、关于页、镜像 tag、本站版本页 |
-| **上游基线**（如 **v4.3.3.0**） | 本版对齐的 Kuboard v4 基线版本 | 版本页「上游基线」字段、版本清单 \`data/releases.json\` 的 \`upstreamBaseline\` |
+| **产品版本**（如 **${latest.version}**） | KuBuddy 自己的发布版本 | 服务端 \`platform.version\`、备份导出 \`metadata.kubuddyVersion\`、登录页、关于页、镜像 tag、本站版本页 |
+| **上游基线**（如 **${latest.upstreamBaseline}**） | 本版对齐的 Kuboard v4 基线版本 | 版本页「上游基线」字段、版本清单 \`data/releases.json\` 的 \`upstreamBaseline\` |
 
 **上游基线**是对打基线：它决定本版对齐上游的哪个发布，属**发布元数据**。
 服务端对外**只报产品版本**（原版对应位置是上游基线 ⇒ 差分台按路径级 / 存在性豁免，

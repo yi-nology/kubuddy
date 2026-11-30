@@ -2,6 +2,24 @@
   "$comment": "跨仓版本清单 —— 站点版本页的单一真相源。每个条目记录一次发布的三仓版本号、上游基线与亮点；逐仓的详细变更在各自仓的 CHANGELOG.md 里，本文件不复制，避免漂移。",
   "releases": [
     {
+      "version": "v0.1.1",
+      "date": "2026-12-01",
+      "upstreamBaseline": "v4.3.3.0",
+      "repos": {
+        "service": "v0.1.1",
+        "frontend": "v0.1.1",
+        "site": "v0.1.1"
+      },
+      "summary": "版本面归一：对外只报 KuBuddy 产品版本，备份导出的版本键改名 kubuddyVersion。",
+      "highlights": [
+        "诊断接口 platform.version 改报 KuBuddy 自己的产品版本；platform.productVersion 整键删除 —— 原版无此键，删掉后两侧键集完全一致。",
+        "备份导出的 metadata.kuboardVersion 改名 metadata.kubuddyVersion，值同样是本产品版本。",
+        "上游基线（Kuboard v4.3.3.0）退到发布元数据层：版本页「上游基线」字段与版本清单 upstreamBaseline 承载，服务端响应里不再出现。",
+        "差分台豁免分层：platform.version 走路径级豁免、备份两个版本键走存在性豁免；新增变异判据测试接入 CI（撤掉豁免必须立刻报出）。",
+        "修前端站点链接 /kubuddy/kubuddy/ 404：登录页版本号链接与「关于」页文档链接恢复可达。"
+      ]
+    },
+    {
       "version": "v0.1.0",
       "date": "2026-12-01",
       "upstreamBaseline": "v4.3.3.0",

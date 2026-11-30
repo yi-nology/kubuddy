@@ -42,7 +42,7 @@ KuBuddy 复刻自 Kuboard v4。为了能**与原版并跑比对**，一批标识
 
 | 名称 | 含义 | 出现在哪 | 能不能变 |
 | --- | --- | --- | --- |
-| **产品版本** `v0.1.0` | KuBuddy 自己的发布版本 | 服务端 `platform.version`、备份导出 `metadata.kubuddyVersion`、登录页、关于页、镜像 tag | 随发布变 |
+| **产品版本** `vX.Y.Z`（当前号见[版本页](/kubuddy/changelog/)） | KuBuddy 自己的发布版本 | 服务端 `platform.version`、备份导出 `metadata.kubuddyVersion`、登录页、关于页、镜像 tag | 随发布变 |
 | **上游基线** `v4.3.3.0` | 本版对齐的 Kuboard v4 版本 | 版本页「上游基线」字段、版本清单 `data/releases.json` 的 `upstreamBaseline` | 对打期间**不能变** |
 
 **对外只说产品版本**：服务端响应里**不再**出现上游基线 ——

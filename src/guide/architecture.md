@@ -83,7 +83,7 @@ Vue 3 · Vite · TypeScript · Element Plus，pnpm workspace + turbo。
 
 前端**不内置业务路由表**——它只消费后端下发的菜单（见上）。
 
-## 站点与部署清单（kubuddy-site）
+## 站点与部署清单（kubuddy）
 
 VuePress 2 静态站，承载官网、文档、版本页，以及 K8s 部署清单（`deploy/`）。
 
@@ -103,4 +103,4 @@ VuePress 2 静态站，承载官网、文档、版本页，以及 K8s 部署清�
 ```
 
 响应体统一包装（`KuboardResponse`）是**对打契约的一部分**，
-详见[对打契约](/kubuddy-site/guide/contract.html)。
+详见[对打契约](/kubuddy/guide/contract.html)。

@@ -8,15 +8,15 @@
 | --- | --- |
 | [yi-nology/kubuddy-service](https://github.com/yi-nology/kubuddy-service) | Go 服务端 |
 | [yi-nology/kubuddy-frontend](https://github.com/yi-nology/kubuddy-frontend) | 控制台前端 |
-| **yi-nology/kubuddy-site**（本仓） | 官网 · 文档 · 版本页 · 部署清单 |
+| **yi-nology/kubuddy**（本仓） | 官网 · 文档 · 版本页 · 部署清单 |
 
-线上地址：<https://yi-nology.github.io/kubuddy-site/>
+线上地址：<https://yi-nology.github.io/kubuddy/>
 
 ## 本地开发
 
 ```bash
 npm install
-npm run dev            # http://localhost:8080/kubuddy-site/
+npm run dev            # http://localhost:8080/kubuddy/
 ```
 
 ## 门禁
@@ -42,9 +42,9 @@ npm run check:changelog    # CI 校验
 
 ## 链接纪律
 
-站点部署在**子路径**（base = `/kubuddy-site/`），两类链接语义不同，不能同判：
+站点部署在**子路径**（base = `/kubuddy/`），两类链接语义不同，不能同判：
 
-- **正文链接**（markdown `](...)`、HTML `href`）：必须**自带 base**，如 `/kubuddy-site/guide/quickstart.html`；
+- **正文链接**（markdown `](...)`、HTML `href`）：必须**自带 base**，如 `/kubuddy/guide/quickstart.html`；
 - **路由链接**（frontmatter `link:`、config 的 nav/sidebar `link:`）：必须**不含 base**，如 `/guide/quickstart.html`。
 
 `npm run check:links` 会把这两条都验一遍，外加「目标页面必须存在」。
@@ -52,7 +52,7 @@ npm run check:changelog    # CI 校验
 ## 部署清单
 
 `deploy/` 下是 K8s 清单与脚本，路径不写死本机目录 ——
-详见[部署指南](https://yi-nology.github.io/kubuddy-site/guide/deploy.html)。
+详见[部署指南](https://yi-nology.github.io/kubuddy/guide/deploy.html)。
 
 ## 许可
 

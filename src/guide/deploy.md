@@ -57,7 +57,7 @@ cd ../kubuddy-frontend
 pnpm install && pnpm build:ele
 
 # 3. 部署（本仓）
-cd ../kubuddy-site
+cd ../kubuddy
 bash deploy/k3s43/deploy.sh apply
 ```
 
@@ -112,6 +112,6 @@ bash deploy/k3s43/deploy.sh apply
 | 命名空间 | `kuboard` | 改名会新建对象而非就地更新，旧对象残留会与 NodePort 抢端口 |
 | Deployment / Service | `kuboard-go` / `kuboard` | 同上；改名需要先删旧对象，是一次真实的部署变更 |
 | 容器内二进制路径 | `/app/bin/kuboard-go` | 同上；产物本身已改名（`kubuddy`），由组包步骤落成旧名 |
-| 数据库名 / 表前缀 | `kuboard` / `kb_` | **表前缀是对打契约的一部分**（见[对打契约](/kubuddy-site/guide/contract.html)），改了就静默搬空数据 |
+| 数据库名 / 表前缀 | `kuboard` / `kb_` | **表前缀是对打契约的一部分**（见[对打契约](/kubuddy/guide/contract.html)），改了就静默搬空数据 |
 
 换句话说：**产品面改名，运行态标识不动**。这既保住在跑的部署，也保住对打能力。

@@ -68,7 +68,7 @@ function detailPage(rel) {
   const repoRows = [
     ['服务端', rel.repos.service, 'https://github.com/yi-nology/kubuddy-service'],
     ['控制台前端', rel.repos.frontend, 'https://github.com/yi-nology/kubuddy-frontend'],
-    ['官网与部署清单', rel.repos.site, 'https://github.com/yi-nology/kubuddy-site'],
+    ['官网与部署清单', rel.repos.site, 'https://github.com/yi-nology/kubuddy'],
   ]
     .map(([name, v, url]) => `| ${name} | [${v}](${url}/releases/tag/${v}) |`)
     .join('\n')
@@ -98,7 +98,7 @@ ${rel.highlights.map((h) => `- ${h}`).join('\n')}
 
 - [服务端 ${rel.repos.service}](https://github.com/yi-nology/kubuddy-service/releases/tag/${rel.repos.service})
 - [控制台 ${rel.repos.frontend}](https://github.com/yi-nology/kubuddy-frontend/releases/tag/${rel.repos.frontend})
-- [官网与部署清单 ${rel.repos.site}](https://github.com/yi-nology/kubuddy-site/releases/tag/${rel.repos.site})
+- [官网与部署清单 ${rel.repos.site}](https://github.com/yi-nology/kubuddy/releases/tag/${rel.repos.site})
 
 > 部署清单里的镜像 tag 请与上表的**服务端版本**对齐。
 `
@@ -108,7 +108,7 @@ function indexPage(releases) {
   const rows = releases
     .map(
       (rel) =>
-        `| [${rel.version}](/kubuddy-site/changelog/${rel.version}.html) | ${rel.date} | ${rel.repos.service} · ${rel.repos.frontend} | ${rel.summary} |`,
+        `| [${rel.version}](/kubuddy/changelog/${rel.version}.html) | ${rel.date} | ${rel.repos.service} · ${rel.repos.frontend} | ${rel.summary} |`,
     )
     .join('\n')
 

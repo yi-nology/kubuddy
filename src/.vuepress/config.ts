@@ -22,7 +22,7 @@ try {
 
 export default defineUserConfig({
   bundler: viteBundler(),
-  base: '/kubuddy-site/',
+  base: '/kubuddy/',
   lang: 'zh-CN',
   title: 'KuBuddy',
   description:
@@ -33,7 +33,7 @@ export default defineUserConfig({
   ],
   theme: defaultTheme({
     logo: '/logo.svg',
-    repo: 'yi-nology/kubuddy-site',
+    repo: 'yi-nology/kubuddy',
     docsDir: 'src',
     editLinkText: '在 GitHub 上编辑此页',
     lastUpdatedText: '最后更新',
@@ -52,7 +52,7 @@ export default defineUserConfig({
         children: [
           { text: '服务端', link: 'https://github.com/yi-nology/kubuddy-service' },
           { text: '前端', link: 'https://github.com/yi-nology/kubuddy-frontend' },
-          { text: '官网与文档（本仓）', link: 'https://github.com/yi-nology/kubuddy-site' },
+          { text: '官网与文档（本仓）', link: 'https://github.com/yi-nology/kubuddy' },
         ],
       },
     ],

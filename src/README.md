@@ -33,12 +33,12 @@ features:
 <div class="home-install"><span class="prompt">▸</span>git clone https://github.com/yi-nology/kubuddy-service.git && cd kubuddy-service && make build</div>
 
 <div class="home-links">
-  <a class="chip" href="/kubuddy-site/guide/quickstart.html">五分钟上手</a>
-  <a class="chip" href="/kubuddy-site/guide/architecture.html">系统架构</a>
-  <a class="chip" href="/kubuddy-site/guide/deploy.html">部署指南</a>
-  <a class="chip" href="/kubuddy-site/guide/versions.html">版本与升级</a>
-  <a class="chip" href="/kubuddy-site/guide/contract.html">对打契约</a>
-  <a class="chip" href="/kubuddy-site/changelog/">版本发布记录</a>
+  <a class="chip" href="/kubuddy/guide/quickstart.html">五分钟上手</a>
+  <a class="chip" href="/kubuddy/guide/architecture.html">系统架构</a>
+  <a class="chip" href="/kubuddy/guide/deploy.html">部署指南</a>
+  <a class="chip" href="/kubuddy/guide/versions.html">版本与升级</a>
+  <a class="chip" href="/kubuddy/guide/contract.html">对打契约</a>
+  <a class="chip" href="/kubuddy/changelog/">版本发布记录</a>
   <a class="chip chip-ai" href="https://github.com/yi-nology/kubuddy-service">服务端 GitHub &#8599;</a>
 </div>
 
@@ -50,7 +50,7 @@ KuBuddy 拆成三个独立仓，各自独立发版、版本同轨：
 | --- | --- | --- |
 | [yi-nology/kubuddy-service](https://github.com/yi-nology/kubuddy-service) | 服务端：路由与菜单下发、集群接入、资源模型、权限与审计 | Go · Hertz |
 | [yi-nology/kubuddy-frontend](https://github.com/yi-nology/kubuddy-frontend) | 控制台前端 | Vue 3 · Vite · TypeScript · Element Plus |
-| [yi-nology/kubuddy-site](https://github.com/yi-nology/kubuddy-site)（本仓） | 官网 · 文档 · 版本页 · K8s 部署清单 | VuePress |
+| [yi-nology/kubuddy](https://github.com/yi-nology/kubuddy)（本仓） | 官网 · 文档 · 版本页 · K8s 部署清单 | VuePress |
 
 <div class="home-table-note">版本号唯一真相源是 <strong>git tag</strong>：打 tag 即发布，CHANGELOG 自动生成，一致性有门禁守。</div>
 
@@ -82,12 +82,12 @@ pnpm install && pnpm build:ele   # 产出 apps/web-ele/dist
 ```
 
 前端产物拷进服务端的 `public/` 即可由服务端一并托管。完整步骤见
-[五分钟上手](/kubuddy-site/guide/quickstart.html)。
+[五分钟上手](/kubuddy/guide/quickstart.html)。
 
 ## 为什么值得独立出来
 
 - **对打能力零损失**：路径、表前缀、协议符号与上游 Kuboard v4 逐条对齐，
-  差分台可以持续与原版并跑比对 —— 详见[对打契约](/kubuddy-site/guide/contract.html)。
+  差分台可以持续与原版并跑比对 —— 详见[对打契约](/kubuddy/guide/contract.html)。
 - **版本语义分离**：KuBuddy 自己的产品版本与上游 Kuboard v4 基线版本**两个数字、两种语义**，
-  不再互相冒充 —— 详见[版本与升级](/kubuddy-site/guide/versions.html)。
+  不再互相冒充 —— 详见[版本与升级](/kubuddy/guide/versions.html)。
 - **发布链路闭环**：tag 驱动、CHANGELOG 自动生成、版本一致性门禁、CI 全绿才可发。

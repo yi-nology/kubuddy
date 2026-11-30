@@ -115,6 +115,6 @@ pnpm run check:version    # 版本号一致性门禁
 
 ## 下一步
 
-- 部署到 Kubernetes： [部署指南](/kubuddy-site/guide/deploy.html)
-- 理解两套版本号： [版本与升级](/kubuddy-site/guide/versions.html)
-- 兼容边界： [对打契约](/kubuddy-site/guide/contract.html)
+- 部署到 Kubernetes： [部署指南](/kubuddy/guide/deploy.html)
+- 理解两套版本号： [版本与升级](/kubuddy/guide/versions.html)
+- 兼容边界： [对打契约](/kubuddy/guide/contract.html)

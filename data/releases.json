@@ -13,7 +13,7 @@
       "highlights": [
         "品牌从 Kuboard 全面改为 KuBuddy：文案、Logo、默认头像全部本地化，运行时不再依赖外部 CDN。",
         "版本号体系重构：产品版本（KuBuddy 自己的版本）与上游基线（Kuboard v4.3.3.0）语义分离，互不混淆。",
-        "三仓拆分：服务端（kubuddy-service）、控制台（kubuddy-frontend）、官网与部署清单（kubuddy-site）。",
+        "三仓拆分：服务端（kubuddy-service）、控制台（kubuddy-frontend）、官网与部署清单（kubuddy）。",
         "发布链路统一为 tag 驱动：打 tag 即发布，CHANGELOG 自动生成，版本一致性有门禁守。",
         "对打契约原样保留：路径、表前缀、协议符号与上游 Kuboard v4 完全一致。"
       ]

@@ -2,7 +2,7 @@
 /**
  * 站点内部链接门禁。
  *
- * 为什么必须有这条门禁：站点部署在**子路径**（base = '/kubuddy-site/'），
+ * 为什么必须有这条门禁：站点部署在**子路径**（base = '/kubuddy/'），
  * 而 markdown 里的链接会被 markdown-it 输出成**原生 <a href>** ——
  * 框架不加工它 ⇒ 写 '/guide/x.html' 时浏览器解析成
  * https://yi-nology.github.io/guide/x.html（少一层前缀）⇒ **404**。
@@ -12,7 +12,7 @@
  *      内部链接必须**自带 base 前缀**，且目标页面必须存在。
  *   B. 路由链接（frontmatter 的 link: 与 config.ts 的 nav/sidebar link:）：
  *      必须是**路由路径**（以 '/' 开头且**不含** base）——框架运行时会给它加 base；
- *      写成带 base 的会被加两次（/kubuddy-site/kubuddy-site/...）。
+ *      写成带 base 的会被加两次（/kubuddy/kubuddy/...）。
  *      目标页面同样必须存在。
  *
  * 失败形态是**变红**：解析不到 base、找不到页面、链接形态不对，一律非零退出。

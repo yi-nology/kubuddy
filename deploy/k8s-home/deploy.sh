@@ -20,7 +20,7 @@ NODEPORT=30893
 # 布局约定：工作区根目录下并排放三个仓
 #   $WORKSPACE/kubuddy-service   服务端（GitHub: yi-nology/kubuddy-service）
 #   $WORKSPACE/kubuddy-frontend  控制台（GitHub: yi-nology/kubuddy-frontend）
-#   $WORKSPACE/kubuddy-site      本仓（官网 · 文档 · 部署清单）
+#   $WORKSPACE/kubuddy      本仓（官网 · 文档 · 部署清单）
 #
 # 本地目录名可能与仓名不同（历史遗留），故先按规范名找、再按候选别名找。
 # 全部可用环境变量覆盖：KUBUDDY_WORKSPACE / KUBUDDY_SERVICE_DIR / KUBUDDY_FRONTEND_DIR。

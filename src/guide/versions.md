@@ -49,12 +49,12 @@ git tag v0.2.0 && git push origin v0.2.0
 ## 三仓版本怎么对齐
 
 一次发布 = 三个仓各打一个**同名**的 tag。站点的
-[版本页](/kubuddy-site/changelog/) 由 `data/releases.json` 生成，
+[版本页](/kubuddy/changelog/) 由 `data/releases.json` 生成，
 是**跨仓版本矩阵**的单一真相源：
 
 | 版本 | 日期 | 服务端 / 控制台 | 说明 |
 | --- | --- | --- | --- |
-| [v0.1.0](/kubuddy-site/changelog/v0.1.0.html) | 2026-12-01 | v0.1.0 · v0.1.0 | 首个发布版本：KuBuddy 三仓拆分完成 |
+| [v0.1.0](/kubuddy/changelog/v0.1.0.html) | 2026-12-01 | v0.1.0 · v0.1.0 | 首个发布版本：KuBuddy 三仓拆分完成 |
 
 **部署时该用哪个 tag**：看版本页表格里的**服务端版本**那一列 ——
 镜像 tag 必须与它对齐。

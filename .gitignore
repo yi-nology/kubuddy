@@ -1,0 +1,11 @@
+node_modules
+.DS_Store
+*.log
+
+# VuePress 构建产物
+src/.vuepress/.cache
+src/.vuepress/.temp
+src/.vuepress/dist
+
+# 本地临时文件
+release-notes.md

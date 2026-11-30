@@ -1,0 +1,73 @@
+// 首页自定义区块的样式。
+//
+// 判据：只在这里定义**首页专属**的类；主题变量一律用 VuePress CSS 变量覆盖，
+// 不写死颜色 —— 否则深色模式下必然对不上。
+
+:root {
+  --kb-home-chip-bg: var(--vp-c-bg-soft);
+  --kb-home-chip-border: var(--vp-c-border);
+  --kb-home-punch-border: var(--vp-c-brand-1);
+}
+
+html.dark {
+  --kb-home-chip-bg: var(--vp-c-bg-soft);
+  --kb-home-chip-border: var(--vp-c-border);
+}
+
+.home-punch {
+  max-width: 720px;
+  margin: 0 auto 1.5rem;
+  padding: 1rem 1.25rem;
+  border-left: 3px solid var(--kb-home-punch-border);
+  background: var(--vp-c-bg-soft);
+  border-radius: 0 6px 6px 0;
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+
+.home-install {
+  max-width: 720px;
+  margin: 0 auto 1.5rem;
+  padding: 0.85rem 1.25rem;
+  border: 1px solid var(--kb-home-chip-border);
+  border-radius: 6px;
+  background: var(--vp-c-bg-soft);
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.9rem;
+  word-break: break-all;
+}
+
+.home-install .prompt {
+  color: var(--vp-c-brand-1);
+  margin-right: 0.5rem;
+}
+
+.home-links {
+  max-width: 720px;
+  margin: 0 auto 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.home-links .chip {
+  display: inline-block;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--kb-home-chip-border);
+  border-radius: 999px;
+  background: var(--kb-home-chip-bg);
+  font-size: 0.85rem;
+  line-height: 1.6;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.home-links .chip:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+
+.home-table-note {
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  color: var(--vp-c-text-2);
+}

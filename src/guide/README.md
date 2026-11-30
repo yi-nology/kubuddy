@@ -1,0 +1,23 @@
+---
+title: 指南
+---
+
+# 指南
+
+KuBuddy 的使用与运维文档。
+
+## 从这里开始
+
+| 页面 | 解决什么问题 |
+| --- | --- |
+| [五分钟上手](/kubuddy-site/guide/quickstart.html) | 本地跑起一套 KuBuddy：构建服务端、构建前端、连上第一个集群 |
+| [系统架构](/kubuddy-site/guide/architecture.html) | 三个仓怎么协作、服务端与前端各负责什么、请求怎么走 |
+| [部署指南](/kubuddy-site/guide/deploy.html) | K8s 部署清单怎么用、环境变量怎么配、常见问题 |
+| [版本与升级](/kubuddy-site/guide/versions.html) | 两个版本号的语义、升级路径、三仓版本怎么对齐 |
+| [对打契约](/kubuddy-site/guide/contract.html) | 与上游 Kuboard v4 的兼容边界：哪些必须一致，哪些已改 |
+
+## 仓库
+
+- [yi-nology/kubuddy-service](https://github.com/yi-nology/kubuddy-service) —— 服务端
+- [yi-nology/kubuddy-frontend](https://github.com/yi-nology/kubuddy-frontend) —— 控制台前端
+- [yi-nology/kubuddy-site](https://github.com/yi-nology/kubuddy-site) —— 官网与部署清单（本仓）

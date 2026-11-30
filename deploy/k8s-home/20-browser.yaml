@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kb-browser
+  namespace: kuboard
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    kubernetes.io/hostname: rpi5-022
+  tolerations:
+    - key: CriticalAddonsOnly
+      operator: Equal
+      value: "true"
+      effect: NoExecute
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+  containers:
+    - name: browser
+      image: docker.io/library/node:20-alpine
+      command:
+        - sh
+        - -c
+        - |
+          sed -i 's|dl-cdn.alpinelinux.org|mirrors.aliyun.com|' /etc/apk/repositories
+          echo "--- 仓库源 ---"; cat /etc/apk/repositories
+          apk add --no-cache chromium chromium-chromedriver nss freetype harfbuzz ttf-freefont ca-certificates
+          echo "--- 安装完成 ---"
+          which chromium-browser chromedriver
+          node -v
+          echo READY
+          sleep 36000
+      resources:
+        requests:
+          cpu: 200m
+          memory: 512Mi
+        limits:
+          cpu: "2"
+          memory: 2Gi

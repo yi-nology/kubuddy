@@ -1,0 +1,147 @@
+# 部署到 43 环境（k3s43 = 10.60.226.43）
+
+## 目标
+
+把 kuboard-go **最新后端**（含本轮全部修复）+ kuboard-web 前端 dist 部署进
+43 集群：ubuntu-2404-k3s 三台 aarch64（master01/worker01/worker02，v1.32.5，
+**节点无 taint**），kubectl 上下文 `k3s43`，ssh 别名 `k3s43`。
+
+## 与 deploy/k8s-home 的差异
+
+| | k8s-home（prod-home） | k3s43（本套件） |
+|---|---|---|
+| 上下文 | prod-home | **k3s43** |
+| 节点钉死 | rpi5-022 / rpi5-023 | **不钉死**（三台等价、无 taint；local-path 随调度绑定） |
+| NodePort | 30893/30894 | 同（43 集群实测空闲） |
+| 入口 | http://10.10.10.22:30893 | **http://10.60.226.43:30893** |
+| MySQL | 集群内 mysql:8.0（Kuboard@App123） | 同（全新库，应用首启自跑 DDL+种子） |
+
+投递通道与 home 相同：静态二进制（-tags timetzdata，alpine 无 tzdata）+ dist
+→ tgz → kubectl cp 进 PVC。43 是局域网（RTT 5ms），整包 cp 可直连；若断流用
+`CTX=k3s43 bash deploy/k8s-home/push_bundle.sh`（分块+sha256）兜底。
+
+## 用法
+
+```bash
+# 1) 交叉编译（在 kuboard-go 下）
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags timetzdata \
+  -ldflags='-s -w' -o /tmp/kuboard-go-linux-arm64 .
+
+# 2) 部署（组包+播种+等就绪+自检）
+bash deploy/k3s43/deploy.sh apply
+
+# 3) 状态
+bash deploy/k3s43/deploy.sh status
+```
+
+访问：`http://10.60.226.43:30893`（admin / Kuboard123，DDL 内置）。
+
+## 集群自导入（kuboard 管理 43 集群自身）——已做（2026-11-23）
+
+导入结果：**uid `a1nexfdjki68`** / 名称 `k3s43` / apiServer `https://10.60.226.43:6443`
+/ 导入状态 `success` / 健康状态 `ready`。
+
+凭据走**专用 SA + 长期 token**（不共用 k3s admin 证书）：
+
+```bash
+# 1) SA + 长期 token secret（legacy service-account-token ⇒ 不过期、可吊销）
+kubectl --context k3s43 -n kuboard apply -f - <<'YAML'
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: kuboard-admin, namespace: kuboard}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kuboard-admin-token
+  namespace: kuboard
+  annotations:
+    kubernetes.io/service-account.name: kuboard-admin
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: kuboard-admin}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-admin}
+subjects: [{kind: ServiceAccount, name: kuboard-admin, namespace: kuboard}]
+YAML
+
+# 2) 登录拿 accessToken，再 POST /api/cluster.kuboard.cn/v4/cluster
+#    importType=kubeconfig ⇒ importSecretInfo = {"certificateAuthorityData":"<CA b64>","token":"<SA token>"}
+#    apiServerUrl=https://10.60.226.43:6443（apiserver 证书 SAN 含该 IP ⇒ 可严格校验 CA）
+```
+
+CA 从 master01 的 `/etc/rancher/k3s/k3s.yaml` 取（用 hostPath 挂载的临时 Pod 读，**不依赖 ssh**）。
+
+## 集群内浏览器测试台——已做（2026-11-23）
+
+`20-browser.yaml`：chromium 149 + ChromeDriver 149 的镜像 `kuboard-browser:chromium`，
+NodePort **30222** 暴露 CDP。集群内**没有 DNS 出网**（`mirrors.aliyun.com` 直接
+`bad address`）⇒ 镜像只能本地构建后离线灌进节点 containerd。
+
+```bash
+# 本机构建（含 chromium）
+docker build -t kuboard-browser:chromium /tmp/kb-browser-build
+
+# 离线导入节点 containerd（ssh 不通时的唯一通道）
+bash deploy/k3s43/import_image.sh kuboard-browser:chromium
+
+# 起测试台
+kubectl --context k3s43 apply -f deploy/k3s43/20-browser.yaml
+```
+
+`import_image.sh` 的通道：`docker save | gzip` → `kubectl cp` 进导入 Pod → 节点内
+`k3s ctr images import`（导入 Pod 挂宿主 `/run/k3s/containerd` + `/usr/local/bin/k3s`）。
+352MB 包 **7 秒**传完，导入 15 秒。
+
+从 Mac 用 playwright 驱动集群内 chromium（验证 UI 用）：
+
+```bash
+NODE_PATH=/opt/homebrew/lib/node_modules node your-script.js   # connectOverCDP('http://10.60.226.43:30222')
+```
+
+## 本轮修掉的两个 UI 口径缺陷（2026-11-23）
+
+1. **集群列表时间偏 8 小时**：后端 `clusterFormatTime` 先取 `t.UTC()`（把 DB 读出的
+   本地字段换成 UTC 字段）再贴 +08 标签 ⇒ 14:35 显示成「8 小时前」。仓库里
+   `diagnostics.dbInstant` / `auth.authDBTime` 已有正确口径（直接用本地字段重贴时区），
+   `clusterFormatTime` 没跟上。已按同口径修正 + 回归测试
+   (`biz/service/cluster_time_test.go`，变异验证：旧实现下必红)。
+2. **集群状态恒显示「未知」**：后端按原版 `status.setStatus(cacheHealthStatus)` 把健康
+   状态放在 `status.status`，前端却读 `row.status.healthStatus` ⇒ 取不到值。
+   已改为 `status.status`（保留 `healthStatus` 兜底）。
+
+## 多端登录（已开，2026-11-23）
+
+排查 UI 时若用另一个客户端登录，会把**用户自己的会话踢掉**（单会话登录 ⇒
+401 `[StaleLogin]`）。已把系统配置 `ConfigLogin.allowMultipleLogins` 置 true：
+
+```bash
+kubectl --context k3s43 -n kuboard exec mysql-6496b6d656-v82rt -- \
+  mysql -ukuboard -pKuboard@App123 kuboard -e \
+  "UPDATE kb_system_config SET value = JSON_SET(value, '$.allowMultipleLogins', true) WHERE name='ConfigLogin'"
+```
+
+⚠️ 该值有**进程内读缓存**（`pkg/sysconf` 的 `Store.raw`）⇒ 改库后必须
+`kubectl rollout restart deploy/kuboard-go` 才生效。
+⚠️ 会话有效期 `sessionTimeoutInMinutes=30` ⇒ 排查超过 30 分钟或 pod 重启后，
+自己的会话会失效，需重新登录（**不会**影响用户那边的会话）。
+
+## 踩坑（43 环境特有）
+
+1. **集群 Pod 无 DNS 出网** ⇒ 任何 `apk add` / 拉镜像的方案都不成立，只能离线灌镜像。
+2. **新版 chromium headless 不认 `--remote-debugging-address`** ⇒ DevTools 只绑
+   `127.0.0.1` ⇒ 用容器内 python3 做一层 TCP 中继（0.0.0.0:9223 → 127.0.0.1:9222）。
+3. **hostPath 挂宿主文件不能用 `subPath`** ⇒ kubelet 报
+   `failed to prepare subPath for volumeMount`；直接挂文件（type: File）+ readOnly 即可。
+4. **kuboard 是单会话登录**：用别的客户端（curl）再登录一次，会把浏览器里的会话踢掉
+   （前端报 500 `[StaleLogin]`）。排查 UI 时别同时用 curl 登录。
+5. **ssh 到节点时通时不通**（ProxyJump 10.44.129.215）⇒ 一切通道走 kubectl API 更稳。
+
+## 尚未做（下一步候选）
+
+- 浏览器测试台只跑通了 CDP + 集群内 UI 校验，**还没接 Playwright 用例集**（可把
+  home 环境的用例迁过来）。
+- `20-browser.yaml` 的 chromium 镜像只灌到 master01（无镜像仓库）⇒ 其他节点要用得
+  逐节点导入。
+

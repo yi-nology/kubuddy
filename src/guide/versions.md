@@ -1,0 +1,89 @@
+---
+title: 版本与升级
+---
+
+# 版本与升级
+
+## 两个版本号
+
+KuBuddy 有两个版本号，**语义不同、互不冒充**：
+
+| 名称 | 示例 | 含义 | 出现在哪 |
+| --- | --- | --- | --- |
+| **产品版本** | `v0.1.0` | KuBuddy 自己的发布版本 | 登录页右上角、「关于」页、镜像 tag、站点版本页 |
+| **上游基线** | `v4.3.3.0` | 本版对齐的 Kuboard v4 版本 | 服务端 `platform.version`、`metadata.kuboardVersion` |
+
+**为什么必须分开**：上游基线是对打判据 —— 差分台用它确认「本版与原版的哪个版本对齐」，
+它一动，对打结论就失去参照。产品版本是 KuBuddy 自己的迭代号，随便动。
+
+分开之后，KuBuddy 发自己的新版本**不需要**同步发新版 Kuboard，
+也不会因为「版本号不一样」而让差分台误判。
+
+## 版本号唯一真相源：git tag
+
+三个仓都是同一套规则：
+
+```bash
+# 1. 把所有 package.json（前端）/ 版本常量（服务端）改成同一个值
+# 2. 校验
+make version-check        # 服务端
+pnpm run check:version    # 前端
+# 3. 生成 CHANGELOG（从 tag + Conventional Commits 推导）
+make changelog            # 服务端
+pnpm run gen:changelog    # 前端
+# 4. 打 tag 触发发布
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+### 门禁查什么
+
+`check-version-consistency` 校验三处对账：
+
+1. 工作区所有 `package.json` 的 `version` 与根 `package.json` 相同；
+2. 当前 HEAD 若落在某个 tag 上，该 tag 与版本号相同；
+3. 该版本号已有 tag 时，`CHANGELOG.md` 里有对应条目。
+
+第 3 条只在「已经有 tag」时才检查 —— 因为 CHANGELOG 是从 tag 推导出来的，
+没打 tag 时它当然还没有该版本的条目，那时检查会变成死循环。
+
+## 三仓版本怎么对齐
+
+一次发布 = 三个仓各打一个**同名**的 tag。站点的
+[版本页](/kubuddy-site/changelog/) 由 `data/releases.json` 生成，
+是**跨仓版本矩阵**的单一真相源：
+
+| 版本 | 日期 | 服务端 / 控制台 | 说明 |
+| --- | --- | --- | --- |
+| [v0.1.0](/kubuddy-site/changelog/v0.1.0.html) | 2026-12-01 | v0.1.0 · v0.1.0 | 首个发布版本：KuBuddy 三仓拆分完成 |
+
+**部署时该用哪个 tag**：看版本页表格里的**服务端版本**那一列 ——
+镜像 tag 必须与它对齐。
+
+## 升级路径
+
+KuBuddy 的数据库变更走「按版本目录的升级脚本」：
+
+```
+pkg/ddl/mysql/upgrade/<版本>/...
+pkg/ddl/postgre/upgrade/<版本>/...
+```
+
+新增一条升级脚本时，还要在 `script-list.yaml` 里登记 ——
+登记与落地必须同时进行，否则脚本不会被执行。
+
+::: warning 升级脚本要幂等
+升级脚本会被重复执行（重试、回滚再升级）。例如品牌配置的写入用
+`UPDATE ... WHERE` 形式，第二次执行影响 0 行 —— 这是**预期行为**，不是缺陷。
+:::
+
+## 站点版本页
+
+站点的版本页是**生成物**，不要手工编辑：
+
+```bash
+# 改 data/releases.json，然后
+npm run gen:changelog     # 重新生成 src/changelog/*
+npm run check:changelog    # CI 校验生成物与清单一致
+```
+
+逐仓的完整变更记录在各自仓的 CHANGELOG 里，站点不复制 —— 两处维护同一份内容必然漂移。

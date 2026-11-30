@@ -1,0 +1,93 @@
+---
+home: true
+title: 首页
+heroText: KuBuddy
+tagline: Kubernetes 多集群管控平台 —— 集群、资源、权限、审计，一处收敛
+actions:
+  - text: 五分钟上手
+    link: /guide/quickstart.html
+    type: primary
+  - text: 部署指南
+    link: /guide/deploy.html
+    type: secondary
+  - text: 版本发布记录
+    link: /changelog/
+    type: secondary
+features:
+  - title: 多集群统一视图
+    details: 集群列表、节点与 Pod 分布、工作负载与服务拓扑集中在一屏；集群接入后资源模型自动展开，含自定义资源（CRD）。
+  - title: 资源全生命周期
+    details: 工作负载、配置、存储、服务、CRD 的查看 / 编辑 / 创建 / 删除，以及跨集群的 YAML 导入导出。
+  - title: Helm 一体化
+    details: 仓库管理、Chart 市场、在线安装、Release 视图、回滚与升级，事件流与 Helm 原生事件对齐。
+  - title: 权限与身份
+    details: 用户、用户组、角色三级模型；集群与命名空间维度的授权；多因素认证（MFA）自助绑定与解绑。
+  - title: 审计可追溯
+    details: 操作审计事件按资源 / 集群 / 命名空间检索，审计策略可配置；容器日志流同样落审计。
+  - title: 运维健康度
+    details: 集群健康检查、系统配置、许可证、备份恢复与异常工作负载聚合，首页直接给出需要处理的事。
+---
+
+<div class="home-punch"><strong>「KuBuddy 是 Kuboard v4 的 Go 复刻与演进版」</strong>—— 对打契约与上游完全一致，路由、菜单、资源模型逐条对齐；品牌、版本体系与发布链路全部独立。</div>
+
+<div class="home-install"><span class="prompt">▸</span>git clone https://github.com/yi-nology/kubuddy-service.git && cd kubuddy-service && make build</div>
+
+<div class="home-links">
+  <a class="chip" href="/kubuddy-site/guide/quickstart.html">五分钟上手</a>
+  <a class="chip" href="/kubuddy-site/guide/architecture.html">系统架构</a>
+  <a class="chip" href="/kubuddy-site/guide/deploy.html">部署指南</a>
+  <a class="chip" href="/kubuddy-site/guide/versions.html">版本与升级</a>
+  <a class="chip" href="/kubuddy-site/guide/contract.html">对打契约</a>
+  <a class="chip" href="/kubuddy-site/changelog/">版本发布记录</a>
+  <a class="chip chip-ai" href="https://github.com/yi-nology/kubuddy-service">服务端 GitHub &#8599;</a>
+</div>
+
+## 三个仓，各司其职
+
+KuBuddy 拆成三个独立仓，各自独立发版、版本同轨：
+
+| 仓 | 内容 | 技术栈 |
+| --- | --- | --- |
+| [yi-nology/kubuddy-service](https://github.com/yi-nology/kubuddy-service) | 服务端：路由与菜单下发、集群接入、资源模型、权限与审计 | Go · Hertz |
+| [yi-nology/kubuddy-frontend](https://github.com/yi-nology/kubuddy-frontend) | 控制台前端 | Vue 3 · Vite · TypeScript · Element Plus |
+| [yi-nology/kubuddy-site](https://github.com/yi-nology/kubuddy-site)（本仓） | 官网 · 文档 · 版本页 · K8s 部署清单 | VuePress |
+
+<div class="home-table-note">版本号唯一真相源是 <strong>git tag</strong>：打 tag 即发布，CHANGELOG 自动生成，一致性有门禁守。</div>
+
+## 能力一览
+
+| 能力域 | 覆盖内容 |
+| --- | --- |
+| 集群 | 集群列表 / 创建 / 编辑 / 详情、跨集群 YAML 导入导出、集群版本调整、Addon 市场 |
+| 资源 | 工作负载、Pod、服务、配置、存储、命名空间、事件，以及任意 CRD 的列表 / 详情 / 编辑 / 创建 |
+| 观测 | 集群概览、节点与 Pod 分布图、资源计数、异常工作负载、最近事件、Pod 日志与终端 |
+| Helm | 仓库管理、Chart 市场、Release 安装 / 查看 / 回滚 / 升级、Helm 事件 |
+| 权限 | 用户、用户组、角色；集群与命名空间授权；MFA 绑定与解绑 |
+| 审计 | 审计事件检索、审计策略、容器日志流审计 |
+| 运维 | 系统配置、健康检查、许可证、备份与恢复 |
+
+## 快速开始
+
+```bash
+# 1. 服务端
+git clone https://github.com/yi-nology/kubuddy-service.git
+cd kubuddy-service
+make build                       # 产出 bin/kubuddy
+./bin/kubuddy -conf conf/config.yaml   # 默认监听 :9090
+
+# 2. 控制台前端
+git clone https://github.com/yi-nology/kubuddy-frontend.git
+cd kubuddy-frontend
+pnpm install && pnpm build:ele   # 产出 apps/web-ele/dist
+```
+
+前端产物拷进服务端的 `public/` 即可由服务端一并托管。完整步骤见
+[五分钟上手](/kubuddy-site/guide/quickstart.html)。
+
+## 为什么值得独立出来
+
+- **对打能力零损失**：路径、表前缀、协议符号与上游 Kuboard v4 逐条对齐，
+  差分台可以持续与原版并跑比对 —— 详见[对打契约](/kubuddy-site/guide/contract.html)。
+- **版本语义分离**：KuBuddy 自己的产品版本与上游 Kuboard v4 基线版本**两个数字、两种语义**，
+  不再互相冒充 —— 详见[版本与升级](/kubuddy-site/guide/versions.html)。
+- **发布链路闭环**：tag 驱动、CHANGELOG 自动生成、版本一致性门禁、CI 全绿才可发。

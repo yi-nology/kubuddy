@@ -1,0 +1,22 @@
+{
+  "name": "kubuddy-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "KuBuddy 官网与文档：产品主页 · 使用文档 · 版本发布记录 · K8s 部署清单",
+  "scripts": {
+    "dev": "npm run gen:changelog && vuepress dev src",
+    "gen:changelog": "node scripts/gen-changelog-pages.mjs",
+    "check:changelog": "node scripts/gen-changelog-pages.mjs --check",
+    "check:links": "node scripts/check-links.mjs",
+    "build": "npm run check:changelog && npm run check:links && vuepress build src",
+    "build:debug": "vuepress build src --debug"
+  },
+  "devDependencies": {
+    "@vuepress/bundler-vite": "^2.0.0-rc.32",
+    "@vuepress/theme-default": "2.0.0-rc.140",
+    "sass": "^1.108.2",
+    "sass-embedded": "^1.108.2",
+    "vuepress": "2.0.0-rc.32"
+  }
+}

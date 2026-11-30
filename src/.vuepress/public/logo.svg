@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="KuBuddy">
+  <rect width="64" height="64" rx="14" fill="#2563eb"/>
+  <path d="M24 18v28" stroke="#fff" stroke-width="5.6" stroke-linecap="round"/>
+  <path d="M41 20.5L28 32l13 12.5" stroke="#fff" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

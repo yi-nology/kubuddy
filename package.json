@@ -9,7 +9,8 @@
     "gen:changelog": "node scripts/gen-changelog-pages.mjs",
     "check:changelog": "node scripts/gen-changelog-pages.mjs --check",
     "check:links": "node scripts/check-links.mjs",
-    "build": "npm run check:changelog && npm run check:links && vuepress build src",
+    "check:version": "node scripts/check-version-consistency.mjs",
+    "build": "npm run check:version && npm run check:changelog && npm run check:links && vuepress build src",
     "build:debug": "vuepress build src --debug"
   },
   "devDependencies": {

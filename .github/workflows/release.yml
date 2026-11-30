@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的 tag（如 v0.1.0）'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Resolve version
+        id: version
+        run: |
+          raw_tag="${{ inputs.tag }}"
+          [ -z "$raw_tag" ] && raw_tag="${GITHUB_REF_NAME}"
+          [ "${raw_tag:0:1}" = "v" ] || raw_tag="v${raw_tag}"
+          echo "tag=${raw_tag}" >> "$GITHUB_OUTPUT"
+          echo "version=${raw_tag#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify version consistency
+        run: node scripts/check-version-consistency.mjs --tag ${{ steps.version.outputs.tag }}
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: KuBuddy 官网与文档 ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -42,16 +42,25 @@ KuBuddy 复刻自 Kuboard v4。为了能**与原版并跑比对**，一批标识
 
 | 名称 | 含义 | 出现在哪 | 能不能变 |
 | --- | --- | --- | --- |
-| **上游基线** `v4.3.3.0` | 本版对齐的 Kuboard v4 版本 | 服务端 `platform.version`、`metadata.kuboardVersion` | 对打期间**不能变** |
-| **产品版本** `v0.1.0` | KuBuddy 自己的发布版本 | `platform.productVersion`、登录页、关于页、镜像 tag | 随发布变 |
+| **产品版本** `v0.1.0` | KuBuddy 自己的发布版本 | 服务端 `platform.version`、备份导出 `metadata.kubuddyVersion`、登录页、关于页、镜像 tag | 随发布变 |
+| **上游基线** `v4.3.3.0` | 本版对齐的 Kuboard v4 版本 | 版本页「上游基线」字段、版本清单 `data/releases.json` 的 `upstreamBaseline` | 对打期间**不能变** |
 
-差分台的判据是「**平台版本与上游基线一致**」⇒ 基线不能动。
-产品版本是**单侧新增字段**，差分台对它只做**存在性豁免**（不比对值），
-所以 KuBuddy 迭代自己的版本号**不会损失任何对打能力**。
+**对外只说产品版本**：服务端响应里**不再**出现上游基线 ——
+`platform.version` 报的是 KuBuddy 自己的版本；备份导出的版本键也从上游的
+`metadata.kuboardVersion` 改为 `metadata.kubuddyVersion`。
+「本版对齐上游的哪个发布」改由**发布元数据**承载（版本页的「上游基线」字段）。
+
+差分台因此有两处**刻意豁免**（都在 `tools/diff_probe.py`）：
+
+- `platform.version` 走**路径级豁免** —— 原版那里是上游基线 `v4.3.3.0`，值必然不同；
+- `metadata.kuboardVersion` / `metadata.kubuddyVersion` 走**存在性豁免** —— 两侧各缺一个键。
+
+豁免面**只覆盖这两处**：同一对象里的别的字段（如 `cacheProvider`）照常比对，
+别处叫 `version` 的键也照常比对 ⇒ **对打能力零损失**。
 
 实现见服务端 `pkg/version/`：
 - `version.Version()` —— 产品版本，构建期 ldflags 注入，回退 `DefaultVersion`；
-- `version.UpstreamVersion` —— 上游基线常量；
+- `version.UpstreamVersion` —— 上游基线常量（**不进任何对外响应**）；
 - `version.Get()` / `version.Info` —— 完整元信息。
 
 ## 四、判据在哪

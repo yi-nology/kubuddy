@@ -48,6 +48,15 @@ for (const rel of releases) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(rel.date ?? '')) {
     problems.push(`${rel.version} 的日期格式不对：${rel.date}（期望 YYYY-MM-DD）`)
   }
+  // 上游基线：本版对齐的 Kuboard v4 版本（4 段）。
+  // ⚠️ 它是服务端 pkg/version.UpstreamVersion 的**副本** —— 服务端那一份是真相源，
+  //    这里是站点要展示的值。改了一边忘了另一边 ⇒ 由 check-version-consistency.mjs
+  //    的跨仓对账判红（两个仓都在本地时）。
+  if (!/^v\d+\.\d+\.\d+\.\d+$/.test(rel.upstreamBaseline ?? '')) {
+    problems.push(
+      `${rel.version} 缺少合法的 upstreamBaseline（期望 4 段形态 vX.Y.Z.W），实际：${rel.upstreamBaseline}`,
+    )
+  }
   for (const key of ['service', 'frontend', 'site']) {
     if (!rel.repos?.[key]) {
       problems.push(`${rel.version} 缺少 repos.${key}`)
@@ -88,6 +97,13 @@ ${rel.summary}
 | --- | --- |
 ${repoRows}
 
+## 上游基线
+
+本版对齐的 Kuboard v4 上游版本：**${rel.upstreamBaseline}**。
+
+服务端对外只报 KuBuddy 自己的**产品版本**（\`platform.version\`、\`metadata.kubuddyVersion\`），
+上游基线属**发布元数据**，不进接口响应。详见[对打契约](/kubuddy/guide/contract.html)。
+
 ## 亮点
 
 ${rel.highlights.map((h) => `- ${h}`).join('\n')}
@@ -108,7 +124,7 @@ function indexPage(releases) {
   const rows = releases
     .map(
       (rel) =>
-        `| [${rel.version}](/kubuddy/changelog/${rel.version}.html) | ${rel.date} | ${rel.repos.service} · ${rel.repos.frontend} | ${rel.summary} |`,
+        `| [${rel.version}](/kubuddy/changelog/${rel.version}.html) | ${rel.date} | ${rel.repos.service} · ${rel.repos.frontend} | ${rel.upstreamBaseline} | ${rel.summary} |`,
     )
     .join('\n')
 
@@ -125,8 +141,8 @@ KuBuddy 的三个仓（服务端 / 控制台 / 官网）**版本同轨**：一�
 
 逐仓的完整变更记录在各自仓的 CHANGELOG 里，本页不复制，避免两处漂移。
 
-| 版本 | 日期 | 服务端 / 控制台 | 说明 |
-| --- | --- | --- | --- |
+| 版本 | 日期 | 服务端 / 控制台 | 上游基线 | 说明 |
+| --- | --- | --- | --- | --- |
 ${rows}
 
 ## 版本号语义
@@ -135,10 +151,12 @@ KuBuddy 有两个版本号，**语义不同、互不混淆**：
 
 | 名称 | 含义 | 出现在哪 |
 | --- | --- | --- |
-| **产品版本**（如 **v0.1.0**） | KuBuddy 自己的发布版本 | 登录页、关于页、镜像 tag、本站版本页 |
-| **上游基线**（如 **v4.3.3.0**） | 本版对齐的 Kuboard v4 基线版本 | 服务端 platform.version、metadata.kuboardVersion |
+| **产品版本**（如 **v0.1.0**） | KuBuddy 自己的发布版本 | 服务端 \`platform.version\`、备份导出 \`metadata.kubuddyVersion\`、登录页、关于页、镜像 tag、本站版本页 |
+| **上游基线**（如 **v4.3.3.0**） | 本版对齐的 Kuboard v4 基线版本 | 版本页「上游基线」字段、版本清单 \`data/releases.json\` 的 \`upstreamBaseline\` |
 
-对打（与原版 Kuboard 并跑比对）以**上游基线**为准；产品版本只用于标识 KuBuddy 自身迭代。
+**上游基线**是对打基线：它决定本版对齐上游的哪个发布，属**发布元数据**。
+服务端对外**只报产品版本**（原版对应位置是上游基线 ⇒ 差分台按路径级 / 存在性豁免，
+不算差异）。产品版本只用于标识 KuBuddy 自身迭代。
 `
 }
 

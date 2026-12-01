@@ -29,11 +29,11 @@ Go 1.26 · Hertz。目录职责：
 | `pkg/middleware/` | 请求中间件；品牌域名别名改写也在这里 |
 | `pkg/route/` | Hertz 引擎装配与路由树 |
 | `pkg/ddl/` | MySQL / PostgreSQL 的 DDL 与升级脚本（按版本目录） |
-| `model/` | 数据模型与表结构 |
-| `router/kubuddy/` | 路由注册（每个业务域一个文件） |
-| `biz/handler/kubuddy/` | HTTP handler（controller） |
+| `model/<域>/` | 数据模型与表结构（14 个域，316 个结构体） |
+| `router/<域>/` | 路由注册（每个业务域一个文件，合计 168 条） |
+| `biz/handler/<域>/` | HTTP handler（controller） |
 | `biz/service/` | 业务服务：菜单、集群、K8s 资源、权限、审计、系统配置、备份 |
-| `idl/kubuddy.thrift` | 接口契约（Thrift） |
+| `idl/<域>.thrift` | 接口契约（Thrift，14 个域级 IDL） |
 | `idl/routes.meta.json` | 路由元数据：路径、权限、组件映射 |
 | `tools/` | 差分台与契约探针脚本 |
 

@@ -2,6 +2,24 @@
   "$comment": "跨仓版本清单 —— 站点版本页的单一真相源。每个条目记录一次发布的三仓版本号、上游基线与亮点；逐仓的详细变更在各自仓的 CHANGELOG.md 里，本文件不复制，避免漂移。",
   "releases": [
     {
+      "version": "v0.1.2",
+      "date": "2026-12-01",
+      "upstreamBaseline": "v4.3.3.0",
+      "repos": {
+        "service": "v0.1.2",
+        "frontend": "v0.1.2",
+        "site": "v0.1.2"
+      },
+      "summary": "服务端 IDL 按域拆分：删 namespace go kubuddy.model，拆成 14 个域级 IDL。零行为变化 —— 对外路由面 168 条逐条不变。",
+      "highlights": [
+        "服务端 IDL 按上游 Java 包维度（cn.kuboard.<域>.*）拆成 14 个域级 IDL，并删掉 namespace go kubuddy.model；struct 合计 316，与拆分前完全一致。",
+        "Go 包名随 IDL 文件名走（idl/<域>.thrift ⇒ package <域>），model/<域>/<域>.go 一一对应；手写代码按域迁移，仅两处起别名（仓内 pkg/<域> 同名改 pkgauth/pkgcluster；域名被局部变量遮蔽改 model_<域>）。",
+        "新增路由表 golden 门禁（168 条，golden 取自拆分前的路由树）：对外路由面逐条不变由测试钉死，不再靠读代码论证。",
+        "生成管线可复现：类型→域映射的真相源改成生成物本身，连续两次跑生成管线，生成物指纹逐字一致。",
+        "零行为变化已用差分台对打验证：拆分前构建 vs 拆分后构建，168 路由 / 43 步 CRUD / 81 验证用例 / 312 条 query / 819 条契约对拍全部 0 差异；原版 Java 对照组的差异集合与拆分前完全相同。"
+      ]
+    },
+    {
       "version": "v0.1.1",
       "date": "2026-12-01",
       "upstreamBaseline": "v4.3.3.0",

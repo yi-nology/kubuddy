@@ -13,6 +13,7 @@ KuBuddy 的三个仓（服务端 / 控制台 / 官网）**版本同轨**：一�
 
 | 版本 | 日期 | 服务端 / 控制台 | 上游基线 | 说明 |
 | --- | --- | --- | --- | --- |
+| [v0.1.2](/kubuddy/changelog/v0.1.2.html) | 2026-12-01 | v0.1.2 · v0.1.2 | v4.3.3.0 | 服务端 IDL 按域拆分：删 namespace go kubuddy.model，拆成 14 个域级 IDL。零行为变化 —— 对外路由面 168 条逐条不变。 |
 | [v0.1.1](/kubuddy/changelog/v0.1.1.html) | 2026-12-01 | v0.1.1 · v0.1.1 | v4.3.3.0 | 版本面归一：对外只报 KuBuddy 产品版本，备份导出的版本键改名 kubuddyVersion。 |
 | [v0.1.0](/kubuddy/changelog/v0.1.0.html) | 2026-12-01 | v0.1.0 · v0.1.0 | v4.3.3.0 | 首个发布版本：KuBuddy 三仓拆分完成，服务端 / 控制台 / 官网各自独立发版。 |
 
@@ -22,7 +23,7 @@ KuBuddy 有两个版本号，**语义不同、互不混淆**：
 
 | 名称 | 含义 | 出现在哪 |
 | --- | --- | --- |
-| **产品版本**（如 **v0.1.1**） | KuBuddy 自己的发布版本 | 服务端 `platform.version`、备份导出 `metadata.kubuddyVersion`、登录页、关于页、镜像 tag、本站版本页 |
+| **产品版本**（如 **v0.1.2**） | KuBuddy 自己的发布版本 | 服务端 `platform.version`、备份导出 `metadata.kubuddyVersion`、登录页、关于页、镜像 tag、本站版本页 |
 | **上游基线**（如 **v4.3.3.0**） | 本版对齐的 Kuboard v4 基线版本 | 版本页「上游基线」字段、版本清单 `data/releases.json` 的 `upstreamBaseline` |
 
 **上游基线**是对打基线：它决定本版对齐上游的哪个发布，属**发布元数据**。

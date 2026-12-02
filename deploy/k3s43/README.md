@@ -50,7 +50,7 @@ bash deploy/k3s43/deploy.sh apply
 bash deploy/k3s43/deploy.sh status
 ```
 
-访问：`http://10.60.226.43:30893`（admin / Kuboard123，DDL 内置）。
+访问：`http://10.60.226.43:30893`（`admin` / 口令已按本环境策略改为自定义口令，DDL 默认的 `Kuboard123` 已失效且不再写入仓内）。
 
 ## 集群自导入（kuboard 管理 43 集群自身）——已做（2026-11-23）
 

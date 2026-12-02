@@ -103,15 +103,18 @@ bash deploy/k3s43/deploy.sh apply
 生产部署请用 Secret 引用或外部密钥管理，不要把真实口令提交进仓库。
 :::
 
-## 运行态命名为什么没跟着改名
+## 运行态命名：哪些跟着改了、哪些没动
 
-清单里的这些标识**故意保持原样**：
+2026-12-02 起，k3s43 环境的**应用对象**从 `kuboard-go` / `kuboard` 就地改名为 `kubuddy`：
 
-| 标识 | 值 | 为什么不动 |
+| 标识 | 值 | 状态 |
 | --- | --- | --- |
-| 命名空间 | `kuboard` | 改名会新建对象而非就地更新，旧对象残留会与 NodePort 抢端口 |
-| Deployment / Service | `kuboard-go` / `kuboard` | 同上；改名需要先删旧对象，是一次真实的部署变更 |
-| 容器内二进制路径 | `/app/bin/kuboard-go` | 同上；产物本身已改名（`kubuddy`），由组包步骤落成旧名 |
-| 数据库名 / 表前缀 | `kuboard` / `kb_` | **表前缀是对打契约的一部分**（见[对打契约](/kubuddy/guide/contract.html)），改了就静默搬空数据 |
+| Deployment / Pod 标签 / Service | `kubuddy` / `app: kubuddy` / `kubuddy` | **已改**（2026-12-02）。先起新 Pod → 切 Service 选择器 → 删旧 Service 建新 Service → 删旧 Deployment；Service 换名有 1–2 秒空窗，不是原地 update |
+| 容器名 | `kubuddy` | **已改** |
+| 命名空间 | `kuboard` | **不动**：改名是新建对象而非就地更新，旧对象残留会与 NodePort 抢端口 |
+| 容器内二进制路径 | `/app/bin/kuboard-go` | **不动**：动它要连 PVC 里的文件一起换；由组包步骤书写，与产品名解耦 |
+| 数据库名 / 表前缀 | `kuboard` / `kb_` | **不动**：表前缀是对打契约的一部分（见[对打契约](/kubuddy/guide/contract.html)），改了就静默搬空数据 |
 
-换句话说：**产品面改名，运行态标识不动**。这既保住在跑的部署，也保住对打能力。
+`deploy/k8s-home/` 的清单仍是旧名（该集群当时不可达、无法核对线上状态），待能连上时再一并同步。
+
+换句话说：**应用对象改名，命名空间、卷内路径与库表口径不动**——既拿到新名字，也不动数据与对打能力。

@@ -72,14 +72,14 @@ bundle() {
 
 apply() {
   echo "==> [1/6] 建命名空间 + MySQL"
-  k apply -f "$ROOT/deploy/k3s43/00-mysql.yaml"
+  k apply -f "$WORKSPACE/deploy/k3s43/00-mysql.yaml"
   k -n "$NS" rollout status deploy/mysql --timeout=300s
   echo "==> [2/6] 建应用 PVC / 播种 Pod / Deployment"
-  k apply -f "$ROOT/deploy/k3s43/10-kuboard.yaml"
+  k apply -f "$WORKSPACE/deploy/k3s43/10-kuboard.yaml"
   # 重发幂等：上一轮的 kb-seed 用 --wait=false 删除，可能仍在 terminating；
   # 直接 apply 会撞 "object is being deleted"。先等它真正消失。
   k -n "$NS" delete pod kb-seed --ignore-not-found --wait=true
-  k apply -f "$ROOT/deploy/k3s43/05-seed.yaml"
+  k apply -f "$WORKSPACE/deploy/k3s43/05-seed.yaml"
   k -n "$NS" wait --for=condition=Ready pod/kb-seed --timeout=180s
   echo "==> [3/6] 投递应用包到 PVC"
   k -n "$NS" cp "$TGZ" kb-seed:/tmp/kuboard-bundle.tgz
@@ -91,15 +91,15 @@ apply() {
   # 只做 rollout status 会立刻返回绿、实际还在跑旧二进制（首启无此问题，重发会静默漏更）。
   # 显式触发一次重启，让新包真正生效。
   echo "==> [4/6] 重启应用并等就绪（首轮执行 DDL+种子数据，耐心等 rollout）"
-  k -n "$NS" rollout restart deploy/kuboard-go
-  k -n "$NS" rollout status deploy/kuboard-go --timeout=300s
+  k -n "$NS" rollout restart deploy/kubuddy
+  k -n "$NS" rollout status deploy/kubuddy --timeout=300s
   # 自检带重试：首启时 rollout 已绿但应用仍在跑 DDL/种子，端口尚未监听，
   # 一次性探针会把「还没起来」误报成「部署失败」（本次部署实测踩到）。
   echo "==> [5/6] 节点侧自检（/ping 免鉴权，最多 10 次 ×3s）"
   local i out code ok
   ok=0
   for i in $(seq 1 10); do
-    out=$(k -n "$NS" exec deploy/kuboard-go -- sh -c 'wget -qO- http://127.0.0.1:9090/ping 2>/dev/null' 2>/dev/null || true)
+    out=$(k -n "$NS" exec deploy/kubuddy -- sh -c 'wget -qO- http://127.0.0.1:9090/ping 2>/dev/null' 2>/dev/null || true)
     case "$out" in
       *pong*) echo "    节点侧 /ping → pong（第 ${i} 次探测）"; ok=1; break ;;
     esac
@@ -130,7 +130,7 @@ apply() {
 
 status() {
   k -n "$NS" get pods,svc,deploy,pvc 2>&1
-  k -n "$NS" logs deploy/kuboard-go --tail=30 2>&1
+  k -n "$NS" logs deploy/kubuddy --tail=30 2>&1
 }
 
 case "${1:-apply}" in

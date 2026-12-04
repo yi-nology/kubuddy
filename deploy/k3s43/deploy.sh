@@ -14,6 +14,10 @@ set -euo pipefail
 
 CTX="${CTX:-k3s43}"
 NS=kuboard
+# 清单必须取**本目录**的（Deployment/Service 已改名为 kubuddy）：
+# 早先写成 "$WORKSPACE/deploy/k3s43/" 会去 apply 外层那份还叫 kuboard-go 的旧清单，
+# 结果新建 kuboard-go + 抢 NodePort 30893（改名时漏改）。
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # ── 三仓路径解析（拆仓后不再写死本机路径）──────────────────────────────
 #
 # 布局约定：工作区根目录下并排放三个仓
@@ -56,7 +60,7 @@ FE_DIST="${KUBUDDY_FRONTEND_DIST:-${FRONTEND_DIR}/apps/web-ele/dist}"
 k() { kubectl --context "$CTX" "$@"; }
 
 bundle() {
-  echo "==> 组包（前端：$FE ⇒ $FE_DIST）"
+  echo "==> 组包（前端：$FE_DIST）"
   [ -x "$BIN" ] || { echo "!! 缺少后端二进制 $BIN（先跑 GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags timetzdata -ldflags='-s -w' -o /tmp/kubuddy-linux-arm64 .）" >&2; exit 1; }
   [ -f "$FE_DIST/index.html" ] || { echo "!! 缺少前端产物 $FE_DIST/index.html" >&2; exit 1; }
   rm -rf "$STAGE"; mkdir -p "$STAGE"/{bin,conf,certs}
@@ -72,14 +76,14 @@ bundle() {
 
 apply() {
   echo "==> [1/6] 建命名空间 + MySQL"
-  k apply -f "$WORKSPACE/deploy/k3s43/00-mysql.yaml"
+  k apply -f "$SCRIPT_DIR/00-mysql.yaml"
   k -n "$NS" rollout status deploy/mysql --timeout=300s
   echo "==> [2/6] 建应用 PVC / 播种 Pod / Deployment"
-  k apply -f "$WORKSPACE/deploy/k3s43/10-kuboard.yaml"
+  k apply -f "$SCRIPT_DIR/10-kuboard.yaml"
   # 重发幂等：上一轮的 kb-seed 用 --wait=false 删除，可能仍在 terminating；
   # 直接 apply 会撞 "object is being deleted"。先等它真正消失。
   k -n "$NS" delete pod kb-seed --ignore-not-found --wait=true
-  k apply -f "$WORKSPACE/deploy/k3s43/05-seed.yaml"
+  k apply -f "$SCRIPT_DIR/05-seed.yaml"
   k -n "$NS" wait --for=condition=Ready pod/kb-seed --timeout=180s
   echo "==> [3/6] 投递应用包到 PVC"
   k -n "$NS" cp "$TGZ" kb-seed:/tmp/kuboard-bundle.tgz

@@ -176,14 +176,14 @@ apply() {
   preflight_legacy_deploy
   preflight_nodeports
   echo "==> [1/6] 建命名空间 + MySQL"
-  k apply -f "$SCRIPT_DIR/00-mysql.yaml"
+  k apply --validate=false -f "$SCRIPT_DIR/00-mysql.yaml"
   k -n "$NS" rollout status deploy/mysql --timeout=300s
   echo "==> [2/6] 建应用 PVC / 播种 Pod / Deployment"
-  k apply -f "$SCRIPT_DIR/10-kuboard.yaml"
+  k apply --validate=false -f "$SCRIPT_DIR/10-kuboard.yaml"
   # 重发幂等：上一轮的 kb-seed 用 --wait=false 删除，可能仍在 terminating；
   # 直接 apply 会撞 "object is being deleted"。先等它真正消失。
   k -n "$NS" delete pod kb-seed --ignore-not-found --wait=true
-  k apply -f "$SCRIPT_DIR/05-seed.yaml"
+  k apply --validate=false -f "$SCRIPT_DIR/05-seed.yaml"
   k -n "$NS" wait --for=condition=Ready pod/kb-seed --timeout=180s
   echo "==> [3/6] 投递应用包到 PVC"
   copy_bundle
@@ -242,7 +242,10 @@ status() {
 
 case "${1:-apply}" in
   bundle) bundle ;;
-  apply) bundle; apply ;;
+  # KUBUDDY_SKIP_BUNDLE=1：复用已有的 $TGZ 直接下发。重试链路时要这个 ——
+  #   每次重打 tar 的 mtime 变，sha 就变，分块投递的「已传即跳过」判定会全部失配，
+  #   续传退化成每次从头传 12 块。
+  apply) [ "${KUBUDDY_SKIP_BUNDLE:-0}" = "1" ] || bundle; apply ;;
   status) status ;;
   *) echo "用法: $0 {bundle|apply|status}" >&2; exit 2 ;;
 esac

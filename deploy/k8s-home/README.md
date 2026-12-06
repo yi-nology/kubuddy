@@ -60,7 +60,10 @@ bash prune_public.sh --apply   # 清单 + Pod 内 tar 备份 + 删除 + 复核
 ## 访问
 
 - 入口：`http://10.10.10.22:30893`（NodePort，任意节点 IP 均可）
-- 账号：`admin` / `Kuboard123`（DDL 内置）
+- 账号：`admin`；口令**已按安全要求轮换**（2026-12-06），DDL 内置的 `Kuboard123` 在部署环境已失效
+  （实测：旧口令 401 / 新口令 200）。凭据在部署机
+  `~/kuboard/.credentials/kubuddy-admin-prod-home`（0600），探针与浏览器脚本从这里读，**不写回仓内**。
+  再轮换一次：`python3 ../kubuddy-service/tools/rotate_admin_password.py --base http://10.10.10.22:30893`
 - 已导入集群：`home-k8s`（uid `a1epkbpw0buo`，apiServer `https://10.10.10.20:6443`）
 
 ## 前端修复：集群 uid → 列表页 clusterId（2026-11-21）
@@ -273,7 +276,8 @@ kubectl --context prod-home -n kuboard rollout status deploy/kubuddy-service --t
 ## 登录接口（curl 自检用）
 
 ```bash
-PW=$(printf '%s' 'Kuboard123' | base64 | tr -d '\n')
+# 口令从本机凭据文件读（0600），仓内不再保留任何真实口令
+PW=$(sed -n 's/^KUBUDDY_ADMIN_PASSWORD=//p' ~/kuboard/.credentials/kubuddy-admin-prod-home | tr -d '\n' | base64 | tr -d '\n')
 TOKEN=$(curl -s -X POST http://10.10.10.22:30893/api/login.kuboard.cn/v4/login \
   -H 'Content-Type: application/json' \
   -d "{\"username\":\"admin\",\"password\":\"$PW\",\"userSource\":\"dao\"}" \

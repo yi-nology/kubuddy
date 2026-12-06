@@ -56,6 +56,18 @@ bash deploy/k3s43/deploy.sh status
 
 访问：`http://10.60.226.43:30893`（`admin` / 口令已按本环境策略改为自定义口令，DDL 默认的 `Kuboard123` 已失效且不再写入仓内）。
 
+> ⚠️ **2026-12-06 状态：改名后的下发未完成 —— 卡在环境侧，不在代码侧。**
+> 当时旧 `Deployment/kubuddy` 与旧 `Service/kubuddy` 已按守卫要求删除，新
+> `Deployment/kubuddy-service` 已创建，但应用包还没送进 PVC（`kubectl cp` 断在 TLS 层），
+> Pod 处于 CrashLoopBackOff；**随后 43 站点上联整段不可达**：`10.60.226.43` 从本机与内网办公侧
+> （`node31`，网关 `10.10.30.254`/`10.10.30.250` 均在线）实测都是 100% 丢包、6443 closed。
+> 站点恢复后一条命令即可收口：
+>
+> ```bash
+> bash deploy/k3s43/deploy.sh apply     # 打包 → 分块续传（断链可重跑续传）→ 重启 → 自检
+> ```
+>
+> 卷上的旧二进制 `/app/bin/kuboard-go` 与 `public/index.html.bak-*` 保留，可回滚。
 ## 集群自导入（kuboard 管理 43 集群自身）——已做（2026-11-23）
 
 导入结果：**uid `a1nexfdjki68`** / 名称 `k3s43` / apiServer `https://10.60.226.43:6443`

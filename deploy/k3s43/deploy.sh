@@ -14,6 +14,8 @@ set -euo pipefail
 
 CTX="${CTX:-k3s43}"
 NS=kuboard
+TARGET_SVC=kubuddy-service   # 本清单里的 Service 名（端口守卫用）
+MANIFEST_DIR_OR_SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # 清单必须取**本目录**的（Deployment/Service 已改名为 kubuddy-service）：
 # 早先写成 "$WORKSPACE/deploy/k3s43/" 会去 apply 外层那份还叫 kuboard-go 的旧清单，
 # 结果新建 kuboard-go + 抢 NodePort 30893（改名时漏改）。
@@ -74,6 +76,46 @@ bundle() {
   shasum -a 256 "$TGZ"
 }
 
+copy_bundle() {
+  # 投递 24MB 应用包。43 的链路会整段抽风（TLS handshake timeout / kubectl cp 传一半断），
+  # 整包 cp 经常直接失败或留半包。这里先试整包并校验 sha；不行就退到「2MB 分块 +
+  # 逐块远端 sha 校验 + 失败重试」，每块可判重续传 ⇒ 断链只是等下一次窗口，不重头再来。
+  # 2026-12-06 实测：43 站点上联一度整段不可达（内网办公侧也 100% 丢包），正是这个形态。
+  local want got part base pw ok i tmpd
+  want=$(shasum -a 256 "$TGZ" | awk '{print $1}')
+  if k -n "$NS" cp "$TGZ" kb-seed:/tmp/kuboard-bundle.tgz >/dev/null 2>&1; then
+    got=$(k -n "$NS" exec kb-seed -- sha256sum /tmp/kuboard-bundle.tgz 2>/dev/null | awk '{print $1}')
+    if [ "$got" = "$want" ]; then echo "    整包投递成功（sha 一致）"; return 0; fi
+    echo "    整包 cp 后 sha 不符，转分块投递"
+  else
+    echo "    kubectl cp 失败（链路抖动），转分块投递"
+  fi
+  tmpd=$(mktemp -d)
+  split -b 2m -a 3 "$TGZ" "$tmpd/p"
+  for part in "$tmpd"/p*; do
+    base=$(basename "$part"); pw=$(shasum -a 256 "$part" | awk '{print $1}'); ok=0
+    for i in $(seq 1 "${KUBUDDY_DELIVER_RETRIES:-40}"); do
+      got=$(k -n "$NS" exec kb-seed -- sha256sum "/tmp/$base" 2>/dev/null | awk '{print $1}')
+      [ "$got" = "$pw" ] && { ok=1; break; }
+      if k -n "$NS" cp "$part" "kb-seed:/tmp/$base" >/dev/null 2>&1; then
+        got=$(k -n "$NS" exec kb-seed -- sha256sum "/tmp/$base" 2>/dev/null | awk '{print $1}')
+        [ "$got" = "$pw" ] && { ok=1; break; }
+      fi
+      sleep 5
+    done
+    rm -f "$part"
+    if [ "$ok" != 1 ]; then
+      rm -rf "$tmpd"
+      echo "!! 分块 $base 投递失败（重试 ${KUBUDDY_DELIVER_RETRIES:-40} 次）；链路不通时重跑本脚本会续传" >&2
+      return 1
+    fi
+    echo "    $base ok"
+  done
+  rm -rf "$tmpd"
+  got=$(k -n "$NS" exec kb-seed -- sh -c 'cd /tmp && cat p??? > kuboard-bundle.tgz && sha256sum kuboard-bundle.tgz' 2>/dev/null | awk '{print $1}')
+  if [ "$got" != "$want" ]; then echo "!! 分块拼回后 sha 不一致（$got != $want）" >&2; return 1; fi
+  echo "    分块投递完成，拼回 sha 一致"
+}
 preflight_legacy_deploy() {
   # 改名守卫（2026-12-06）：Deployment 名换过两轮 kuboard-go → kubuddy → kubuddy-service，
   # 新旧名字**共用同一个 RWO PVC（kuboard-app）与容器端口 9090（NodePort 30893）** ⇒
@@ -97,8 +139,42 @@ preflight_legacy_deploy() {
   fi
 }
 
+preflight_nodeports() {
+  # 端口守卫（2026-12-06 补）：清单要的 NodePort 若已被**别的** Service 占着，
+  # apply 会在建 Service 那一步中途失败 —— 而 Deployment 已经建好了，留下半截状态。
+  # 改名时正是这种形态：旧 Service 名字变了（kubuddy / kuboard-go），端口没变（30893/30894），
+  # 只查旧 Deployment 名的守卫放过去了。这里按**端口归属**判，不按名字猜。
+  local want ref rest p bad=""
+  want=$(grep -oE 'nodePort: *[0-9]+' "${MANIFEST_DIR_OR_SCRIPT_DIR}/10-kuboard.yaml" 2>/dev/null | awk '{print $2}' | tr '\n' ' ')
+  [ -n "${want// /}" ] || return 0
+  while read -r ref rest; do
+    [ -n "$ref" ] || continue
+    [ "$ref" = "${NS}/${TARGET_SVC}" ] && continue
+    for p in $rest; do
+      case " $want " in
+        *" $p "*) bad="${bad} $ref:$p" ;;
+      esac
+    done
+  done <<EOF_NODEPORTS
+$(k get svc -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{" "}{range .spec.ports[*]}{.nodePort}{" "}{end}{"\n"}{end}' 2>/dev/null)
+EOF_NODEPORTS
+  if [ -n "$bad" ]; then
+    {
+      echo "!! 以下 Service 已占用本清单要的 NodePort："
+      printf '%s\n' $bad | sed 's/^/     /' | sort -u
+      echo "   清单要的是 ${NS}/${TARGET_SVC}（端口:${want}）。改名后 Service 名变了但端口沿用，"
+      echo "   旧 Service 不删就抢不到端口，且 Deployment 已被建出半截。请先删旧 Service 与旧 Deployment："
+      printf '%s\n' $bad | sed 's/:.*//' | sort -u | while read -r legacy_ref; do
+        echo "       kubectl --context ${CTX} -n ${legacy_ref%%/*} delete svc ${legacy_ref##*/}"
+      done
+    } >&2
+    exit 3
+  fi
+}
+
 apply() {
   preflight_legacy_deploy
+  preflight_nodeports
   echo "==> [1/6] 建命名空间 + MySQL"
   k apply -f "$SCRIPT_DIR/00-mysql.yaml"
   k -n "$NS" rollout status deploy/mysql --timeout=300s
@@ -110,10 +186,13 @@ apply() {
   k apply -f "$SCRIPT_DIR/05-seed.yaml"
   k -n "$NS" wait --for=condition=Ready pod/kb-seed --timeout=180s
   echo "==> [3/6] 投递应用包到 PVC"
-  k -n "$NS" cp "$TGZ" kb-seed:/tmp/kuboard-bundle.tgz
-  # 换前端必须**整目录替换**：旧 assets/ 布局与新 js/+css/+jse/ 布局不可混搭、
-  # 不可只换 index.html（引用路径会失配 ⇒ 404）。先清旧目录再解包。
-  k -n "$NS" exec kb-seed -- sh -c 'cd /app && rm -rf public && tar -xzf /tmp/kuboard-bundle.tgz && chmod +x /app/bin/kubuddy-service && ls -l /app/bin /app/public/index.html && ls /app/public'
+  copy_bundle
+  # 换前端**只增不删**（2026-12-06 与 k8s-home 对齐）：整目录替换会删掉旧的哈希分包，
+  # 已加载过站点的浏览器在动态导入时立刻 404 —— 43 上就是这么踩到的。覆盖解包后旧分包
+  # 留在原地不影响新版（新 index.html 只引用自己那批哈希），再按引用图清理：
+  #   CTX=k3s43 bash ../k8s-home/prune_public.sh --apply
+  # 只换 index.html 不够（新旧布局不同），所以仍整包覆盖解压，只是**不删**。
+  k -n "$NS" exec kb-seed -- sh -c 'cd /app && cp -p public/index.html public/index.html.bak-$(date +%Y%m%d-%H%M%S) && tar -xzf /tmp/kuboard-bundle.tgz && chmod +x /app/bin/kubuddy-service && ls -l /app/bin /app/public/index.html'
   k -n "$NS" delete pod kb-seed --wait=false
   # 重发时新包是在**已运行的 pod 里**被替换的：Linux 上运行中进程仍持有旧 inode，
   # 只做 rollout status 会立刻返回绿、实际还在跑旧二进制（首启无此问题，重发会静默漏更）。

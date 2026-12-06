@@ -13,17 +13,17 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: kubuddy
+  name: kubuddy-service
   namespace: kuboard
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: kubuddy
+      app: kubuddy-service
   template:
     metadata:
       labels:
-        app: kubuddy
+        app: kubuddy-service
     spec:
       # 同 00-mysql：钉死 master01（镜像通道所限），tolerations 保留。
       nodeSelector:
@@ -37,10 +37,10 @@ spec:
           operator: Exists
           effect: NoSchedule
       containers:
-        - name: kubuddy
+        - name: kubuddy-service
           image: alpine:3.20
           imagePullPolicy: IfNotPresent
-          command: ["sh", "-c", "exec /app/bin/kuboard-go -conf /app/conf/config.yaml"]
+          command: ["sh", "-c", "exec /app/bin/kubuddy-service -conf /app/conf/config.yaml"]
           env:
             - name: TZ
               value: Asia/Shanghai
@@ -82,12 +82,12 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: kubuddy
+  name: kubuddy-service
   namespace: kuboard
 spec:
   type: NodePort
   selector:
-    app: kubuddy
+    app: kubuddy-service
   ports:
     - name: http
       port: 80

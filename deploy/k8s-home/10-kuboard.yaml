@@ -13,17 +13,17 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: kuboard-go
+  name: kubuddy-service
   namespace: kuboard
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: kuboard-go
+      app: kubuddy-service
   template:
     metadata:
       labels:
-        app: kuboard-go
+        app: kubuddy-service
     spec:
       nodeSelector:
         kubernetes.io/hostname: rpi5-022
@@ -36,10 +36,10 @@ spec:
           operator: Exists
           effect: NoSchedule
       containers:
-        - name: kuboard
+        - name: kubuddy-service
           image: alpine:3.20
           imagePullPolicy: IfNotPresent
-          command: ["sh", "-c", "exec /app/bin/kuboard-go -conf /app/conf/config.yaml"]
+          command: ["sh", "-c", "exec /app/bin/kubuddy-service -conf /app/conf/config.yaml"]
           env:
             - name: TZ
               value: Asia/Shanghai
@@ -85,7 +85,7 @@ metadata:
 spec:
   type: NodePort
   selector:
-    app: kuboard-go
+    app: kubuddy-service
   ports:
     - name: http
       port: 80

@@ -72,7 +72,6 @@ if (releases.length === 0) {
   const serviceCandidates = [
     process.env.KUBUDDY_SERVICE_DIR,
     join(SITE, '..', 'kubuddy-service'),
-    join(SITE, '..', 'kuboard-go'),
   ].filter(Boolean);
   const serviceVersionFile = serviceCandidates
     .map((dir) => join(dir, 'pkg', 'version', 'version.go'))
@@ -80,7 +79,7 @@ if (releases.length === 0) {
 
   if (!serviceVersionFile) {
     console.log(
-      '· 未找到服务端仓（kubuddy-service / kuboard-go）⇒ 跳过上游基线跨仓对账',
+      '· 未找到服务端仓（kubuddy-service）⇒ 跳过上游基线跨仓对账',
     );
   } else {
     const txt = readFileSync(serviceVersionFile, 'utf8');

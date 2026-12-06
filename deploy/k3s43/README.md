@@ -20,28 +20,32 @@
 → tgz → kubectl cp 进 PVC。43 是局域网（RTT 5ms），整包 cp 可直连；若断流用
 `CTX=k3s43 bash deploy/k8s-home/push_bundle.sh`（分块+sha256）兜底。
 
-## 运行态命名（2026-12-02 就地改名）
+## 运行态命名（两次改名，第二次**尚未下发**）
 
-43 环境的应用对象已从 `kuboard-go` 改为 `kubuddy`（与产品名 KuBuddy 对齐）：
+应用对象经历过两次改名，每次都是**删旧建新**（Service 换名有 1–2 秒空窗），不是原地 update：
 
-| 标识 | 旧 | 新 | 说明 |
-| --- | --- | --- | --- |
-| Deployment | `kuboard-go` | `kubuddy` | 先建新对象、切 Service 选择器、再删旧对象 |
-| Pod 标签 / selector | `app: kuboard-go` | `app: kubuddy` | Service 选择器同步 |
-| Service | `kuboard` | `kubuddy` | NodePort 30893/30894 原样带过来（改选择器 → 删旧 → 建新） |
-| 容器名 | `kuboard` | `kubuddy` | |
-| 命名空间 | `kuboard` | **不动** | 动命名空间等于新建对象，旧对象残留会抢 NodePort |
-| PVC / 卷内文件名 | `kuboard-app` / `/app/bin/kuboard-go` | **不动** | 动 PVC 要迁数据；二进制文件名由组包步骤书写，与产品名解耦 |
-| 数据库名 / 表前缀 | `kuboard` / `kb_` | **不动** | 表前缀是对打契约的一部分 |
+| 标识 | 最初 | 2026-12-02 起 | 现在清单里的值 | 说明 |
+| --- | --- | --- | --- | --- |
+| Deployment | `kuboard-go` | `kubuddy` | `kubuddy-service` | 先建新对象、切 Service 选择器、再删旧对象 |
+| Pod 标签 / selector | `app: kuboard-go` | `app: kubuddy` | `app: kubuddy-service` | Service 选择器同步 |
+| Service | `kuboard` | `kubuddy` | `kubuddy-service` | NodePort 30893/30894 原样带过来（改选择器 → 删旧 → 建新） |
+| 容器名 | `kuboard` | `kubuddy` | `kubuddy-service` | |
+| 命名空间 | `kuboard` | **不动** | **不动** | 动命名空间等于新建对象，旧对象残留会抢 NodePort |
+| PVC / 卷内文件名 | `kuboard-app` / `/app/bin/<二进制>` | 同左 | `kuboard-app` / `/app/bin/kubuddy-service` | PVC 不动（动它要迁数据）；二进制文件名由组包步骤书写 |
+| 数据库名 / 表前缀 | `kuboard` / `kb_` | **不动** | **不动** | 表前缀是对打契约的一部分 |
 
-改名是**真实的一次部署变更**（Service 换名有 1–2 秒空窗），不是原地 update。
+⚠️ **第三次改名（`kubuddy` → `kubuddy-service`）只在清单里落地，尚未在 43 下发**——
+2026-12-06 从本机探测 43（`kubectl --context k3s43`）连不上（TLS 前就 context deadline exceeded），
+所以线上实际处于哪一档**未核验**。下发前必须先删旧对象：新 Deployment 与旧对象共用 RWO PVC
+`kuboard-app` 与 NodePort 30893，并存会互相抢；`deploy.sh` 已内置预检，
+检测到旧名 Deployment 仍在运行会直接中止（退出码 3）并打印处置顺序。
 
 ## 用法
 
 ```bash
-# 1) 交叉编译（在 kubuddy-service 仓；本机目录名仍是 kuboard-go）
+# 1) 交叉编译（在 kubuddy-service 仓；本机目录名仍是 kubuddy-service）
 GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags timetzdata \
-  -ldflags='-s -w' -o /tmp/kubuddy-linux-arm64 .
+  -ldflags='-s -w' -o /tmp/kubuddy-service-linux-arm64 .
 
 # 2) 部署（组包+播种+等就绪+自检）
 bash deploy/k3s43/deploy.sh apply
@@ -139,7 +143,7 @@ kubectl --context k3s43 -n kuboard exec mysql-6496b6d656-v82rt -- \
 ```
 
 ⚠️ 该值有**进程内读缓存**（`pkg/sysconf` 的 `Store.raw`）⇒ 改库后必须
-`kubectl rollout restart deploy/kubuddy` 才生效。
+`kubectl rollout restart deploy/kubuddy-service` 才生效。
 ⚠️ 会话有效期 `sessionTimeoutInMinutes=30` ⇒ 排查超过 30 分钟或 pod 重启后，
 自己的会话会失效，需重新登录（**不会**影响用户那边的会话）。
 

@@ -30,19 +30,19 @@ echo "==> [3/4] 解包进 PVC（前端整目录替换，旧目录留备份）"
 k exec kb-seed -- sh -c "cd /app && \
   ( [ -d public ] && mv public public.legacy.bak-$STAMP || true ) && \
   rm -rf bin conf certs && \
-  tar -xzf /tmp/$FILE && chmod +x /app/bin/kuboard-go && \
+  tar -xzf /tmp/$FILE && chmod +x /app/bin/kubuddy-service && \
   ls -l /app && echo '--- public ---' && ls /app/public && \
   echo '--- 前端指纹 ---' && grep -o 'js/[A-Za-z0-9_-]*\.js' /app/public/index.html | head -3"
 
 echo "==> [4/4] 重启应用并等就绪"
 k delete pod kb-seed --wait=false
-k rollout restart deploy/kuboard-go
-k rollout status deploy/kuboard-go --timeout=300s
+k rollout restart deploy/kubuddy-service
+k rollout status deploy/kubuddy-service --timeout=300s
 
 echo "==> 节点侧自检"
 ok=0
 for i in $(seq 1 20); do
-  out=$(k exec deploy/kuboard-go -- sh -c 'wget -qO- http://127.0.0.1:9090/ping 2>/dev/null' 2>/dev/null || true)
+  out=$(k exec deploy/kubuddy-service -- sh -c 'wget -qO- http://127.0.0.1:9090/ping 2>/dev/null' 2>/dev/null || true)
   case "$out" in *pong*) echo "    /ping → pong（第 $i 次探测）"; ok=1; break ;; esac
   sleep 4
 done

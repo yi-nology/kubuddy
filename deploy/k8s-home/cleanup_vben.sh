@@ -6,7 +6,7 @@
 #   跳板机: /tmp/kuboard-bundle-vben.tgz + python3 http.server:8899
 #   集群  : ns=kuboard 的 mysql-np Service（NodePort 31306）
 #
-# ⚠ 本脚本**不碰**部署面 kuboard-go（Deployment/Pod/Service/public 资产全部保留）。
+# ⚠ 本脚本**不碰**部署面 kubuddy-service（Deployment/Pod/Service/public 资产全部保留）。
 # ⚠ 默认 dry-run；确认后用 --apply 真执行。
 #
 # 用法：
@@ -33,7 +33,7 @@ run() {
 }
 
 say "=== 1. 本机：停对照台与守护进程 ==="
-run "pkill -f 'kuboard-go-local' || true"
+run "pkill -f 'kubuddy-service-local' || true"
 run "pkill -f 'kuboard-server.jar' || true"
 run "pkill -f 'deploy/k8s-home/pf-mysql.sh' || true"
 run "pkill -f 'deploy/k8s-home/kb-net.sh' || true"
@@ -54,7 +54,7 @@ run "rm -rf /tmp/kb-bin /tmp/kb-crud /tmp/kb-seed"
 
 say ""
 if [ "$APPLY" = "1" ]; then
-  say "已执行。部署面 kuboard-go 保持不动（Pod/Service/public 资产不变）。"
+  say "已执行。部署面 kubuddy-service 保持不动（Pod/Service/public 资产不变）。"
   say "如需复测，重新跑：bash deploy/k8s-home/kb-net.sh tunnel && bash deploy/k8s-home/pf-mysql.sh &"
 else
   say "dry-run 结束（未做任何改动）。确认后加 --apply 真执行。"

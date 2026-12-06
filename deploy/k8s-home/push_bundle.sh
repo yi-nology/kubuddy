@@ -66,5 +66,5 @@ if [ "$REMOTE_SHA" != "$LOCAL_SHA" ]; then
   exit 1
 fi
 echo "==> 解包进 $TARGET"
-k exec "$POD" -- sh -c "cd $TARGET && tar -xzf /tmp/kuboard-bundle.tgz && chmod +x /app/bin/kuboard-go 2>/dev/null; ls -l $TARGET | head"
+k exec "$POD" -- sh -c "cd $TARGET && tar -xzf /tmp/kuboard-bundle.tgz && chmod +x /app/bin/kubuddy-service 2>/dev/null; ls -l $TARGET | head"
 echo "==> 完成"

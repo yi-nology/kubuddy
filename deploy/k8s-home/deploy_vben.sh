@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 把**最新版本**（kuboard-go 后端 + kuboard-web-vben 重写前端）部署到 home-k8s 集群（10.10.10.20）。
+# 把**最新版本**（kubuddy-service 后端 + kuboard-web-vben 重写前端）部署到 home-k8s 集群（10.10.10.20）。
 #
 # 与 deploy.sh 的差异：
 #   1. 前端产物源 = kuboard-web-vben/apps/web-ele/dist（vben 重写版；旧脚本打的是 legacy kuboard-web/dist）；
@@ -20,6 +20,7 @@ set -uo pipefail
 #
 # 本地目录名可能与仓名不同（历史遗留），故先按规范名找、再按候选别名找。
 # 全部可用环境变量覆盖：KUBUDDY_WORKSPACE / KUBUDDY_SERVICE_DIR / KUBUDDY_FRONTEND_DIR。
+MANIFEST_DIR="$(cd "$(dirname "$0")" && pwd)"   # 本清单目录（不依赖本机绝对路径）
 WORKSPACE="${KUBUDDY_WORKSPACE:-$(cd "$(dirname "$0")/../../.." && pwd)}"
 
 resolve_repo_dir() {           # resolve_repo_dir <规范名> [别名...]
@@ -36,13 +37,13 @@ resolve_repo_dir() {           # resolve_repo_dir <规范名> [别名...]
   echo "${WORKSPACE}/${canonical}"
 }
 
-SERVICE_DIR="${KUBUDDY_SERVICE_DIR:-$(resolve_repo_dir kubuddy-service kuboard-go)}"
+SERVICE_DIR="${KUBUDDY_SERVICE_DIR:-$(resolve_repo_dir kubuddy-service)}"
 FRONTEND_DIR="${KUBUDDY_FRONTEND_DIR:-$(resolve_repo_dir kubuddy-frontend kuboard-web-vben)}"
 
-K="$ROOT/deploy/k8s-home/k.sh"
+K="$MANIFEST_DIR/k.sh"
 NS=kuboard
 CTX="${CTX:-prod-home-tunnel}"
-BIN="${KUBUDDY_BIN:-/tmp/kubuddy-linux-arm64}"
+BIN="${KUBUDDY_BIN:-/tmp/kubuddy-service-linux-arm64}"
 FE_DIST="${KUBUDDY_FRONTEND_DIST:-${FRONTEND_DIR}/apps/web-ele/dist}"
 STAGE=/tmp/kuboard-bundle-vben
 TGZ=/tmp/kuboard-bundle-vben.tgz
@@ -59,11 +60,11 @@ bundle() {
   [ -x "$BIN" ] || { echo "!! 缺少后端二进制 $BIN" >&2; exit 1; }
   [ -f "$FE_DIST/index.html" ] || { echo "!! 缺少前端产物 $FE_DIST/index.html" >&2; exit 1; }
   rm -rf "$STAGE"; mkdir -p "$STAGE"/{bin,conf,certs}
-  cp "$BIN" "$STAGE/bin/kuboard-go"
+  cp "$BIN" "$STAGE/bin/kubuddy-service"
   cp -R "$FE_DIST" "$STAGE/public"
   cp "$SERVICE_DIR/conf/config.yaml" "$STAGE/conf/config.yaml"
   cp /etc/ssl/cert.pem "$STAGE/certs/ca-certificates.crt"
-  chmod +x "$STAGE/bin/kuboard-go"
+  chmod +x "$STAGE/bin/kubuddy-service"
   tar -czf "$TGZ" -C "$STAGE" .
   echo "    $(du -h "$TGZ" | cut -f1)  $TGZ"
   shasum -a 256 "$TGZ"
@@ -107,31 +108,31 @@ push() {
   echo "==> 解包进 /app（旧 public 先备份，前端布局整目录替换）"
   k exec kb-seed -- sh -c "cd /app && \
     ( [ -d public ] && mv public public.legacy.bak-$STAMP || true ) && \
-    tar -xzf /tmp/kb-bundle.tgz && chmod +x /app/bin/kuboard-go && \
+    tar -xzf /tmp/kb-bundle.tgz && chmod +x /app/bin/kubuddy-service && \
     ls -l /app && ls /app/public | head"
 }
 
 apply() {
   echo "==> [1/6] 起播种 Pod（RWO PVC 与应用同节点 rpi5-022）"
   k delete pod kb-seed --ignore-not-found --wait=true
-  k apply -f "$ROOT/deploy/k8s-home/05-seed.yaml"
+  k apply -f "$MANIFEST_DIR/05-seed.yaml"
   k wait --for=condition=Ready pod/kb-seed --timeout=180s
   echo "==> [2/6] 投递应用包"
   push
   echo "==> [3/6] 删播种 Pod + 重启应用"
   k delete pod kb-seed --wait=false
-  k rollout restart deploy/kuboard-go
-  k rollout status deploy/kuboard-go --timeout=300s
+  k rollout restart deploy/kubuddy-service
+  k rollout status deploy/kubuddy-service --timeout=300s
   echo "==> [4/6] 节点侧自检"
   local i out ok=0
   for i in $(seq 1 15); do
-    out=$(k exec deploy/kuboard-go -- sh -c 'wget -qO- http://127.0.0.1:9090/ping 2>/dev/null' 2>/dev/null || true)
+    out=$(k exec deploy/kubuddy-service -- sh -c 'wget -qO- http://127.0.0.1:9090/ping 2>/dev/null' 2>/dev/null || true)
     case "$out" in *pong*) echo "    /ping → pong（第 $i 次探测）"; ok=1; break ;; esac
     sleep 4
   done
   [ "$ok" = "1" ] || { echo "!! 节点侧 /ping 自检失败" >&2; exit 1; }
   echo "==> [5/6] 前端指纹（确认 vben 布局已生效）"
-  k exec deploy/kuboard-go -- sh -c 'ls /app/public; grep -o "js/[A-Za-z0-9_-]*\.js" /app/public/index.html | head -3'
+  k exec deploy/kubuddy-service -- sh -c 'ls /app/public; grep -o "js/[A-Za-z0-9_-]*\.js" /app/public/index.html | head -3'
   echo "==> [6/6] Pod 状态"
   k get pods,svc -o wide
   echo "完成。访问入口：集群内 NodePort http://10.10.10.22:30893"
@@ -139,7 +140,7 @@ apply() {
 
 status() {
   k get pods,svc,deploy,pvc
-  k logs deploy/kuboard-go --tail=30
+  k logs deploy/kubuddy-service --tail=30
 }
 
 case "${1:-apply}" in

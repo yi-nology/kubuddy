@@ -20,10 +20,10 @@ KuBuddy 的 K8s 部署清单在**本仓**的 `deploy/` 目录下，版本与官�
 > 静态二进制 + 前端 dist → 打成 tgz → `kubectl cp` 进 PVC → alpine 容器里解包执行
 
 ```
-┌──────────────┐  交叉编译   ┌────────────┐  kubectl cp  ┌─────────────┐
-│ kubuddy-     │ ─────────► │ bin/kubuddy│ ───────────► │ PVC /app    │
-│ service      │            │ + dist/    │              │ (alpine)    │
-└──────────────┘            └────────────┘              └─────────────┘
+┌──────────────────┐  交叉编译   ┌─────────────────────┐  kubectl cp  ┌─────────────┐
+│ kubuddy-service  │ ─────────► │ bin/kubuddy-service │ ───────────► │ PVC /app    │
+│                  │            │ + public/           │              │ (alpine)    │
+└──────────────────┘            └─────────────────────┘              └─────────────┘
                                                                │
                                                         Deployment 起 Pod 跑
 ```
@@ -38,9 +38,9 @@ KuBuddy 的 K8s 部署清单在**本仓**的 `deploy/` 目录下，版本与官�
 | `KUBUDDY_SERVICE_DIR` | 服务端仓目录 | `${WORKSPACE}/kubuddy-service` |
 | `KUBUDDY_FRONTEND_DIR` | 控制台仓目录 | `${WORKSPACE}/kubuddy-frontend` |
 | `KUBUDDY_FRONTEND_DIST` | 控制台构建产物 | `${FRONTEND_DIR}/apps/web-ele/dist` |
-| `KUBUDDY_BIN` | 交叉编译出的后端二进制 | `/tmp/kubuddy-linux-arm64` |
+| `KUBUDDY_BIN` | 交叉编译出的后端二进制 | `/tmp/kubuddy-service-linux-arm64` |
 
-脚本会**先按规范名找、再按候选别名找**（`kuboard-go` / `kuboard-web-vben` 是历史遗留的本地目录名），
+脚本会**先按规范名找、再按候选别名找**（`kuboard-web-vben` 是历史遗留的本地目录名），
 所以老布局不设任何变量也能跑；新布局直接按 GitHub 仓名放即可。
 
 ## 标准流程
@@ -50,7 +50,7 @@ KuBuddy 的 K8s 部署清单在**本仓**的 `deploy/` 目录下，版本与官�
 cd ../kubuddy-service
 GOOS=linux GOARCH=arm64 CGO_ENABLED=0 \
   go build -tags timetzdata -ldflags='-s -w' \
-  -o /tmp/kubuddy-linux-arm64 .
+  -o /tmp/kubuddy-service-linux-arm64 .
 
 # 2. 构建控制台（在控制台仓里）
 cd ../kubuddy-frontend
@@ -105,16 +105,21 @@ bash deploy/k3s43/deploy.sh apply
 
 ## 运行态命名：哪些跟着改了、哪些没动
 
-2026-12-02 起，k3s43 环境的**应用对象**从 `kuboard-go` / `kuboard` 就地改名为 `kubuddy`：
+改名分两步：`kuboard-go` → `kubuddy`（2026-12-02，43 环境）→ `kubuddy-service`（2026-12-06，随服务端仓名统一）。
 
 | 标识 | 值 | 状态 |
 | --- | --- | --- |
-| Deployment / Pod 标签 / Service | `kubuddy` / `app: kubuddy` / `kubuddy` | **已改**（2026-12-02）。先起新 Pod → 切 Service 选择器 → 删旧 Service 建新 Service → 删旧 Deployment；Service 换名有 1–2 秒空窗，不是原地 update |
-| 容器名 | `kubuddy` | **已改** |
+| Deployment / Pod 标签 / Service | `kubuddy-service` / `app: kubuddy-service` / `kubuddy-service` | **已改**（每一步都是删旧建新：起新 Pod → 切 Service 选择器 → 删旧 Service 建新 Service → 删旧 Deployment；Service 换名有 1–2 秒空窗，不是原地 update） |
+| 容器名 | `kubuddy-service` | **已改**（两个环境的清单都改；容器名只是 Pod 内的本地标识，不影响 Service 路由） |
 | 命名空间 | `kuboard` | **不动**：改名是新建对象而非就地更新，旧对象残留会与 NodePort 抢端口 |
-| 容器内二进制路径 | `/app/bin/kuboard-go` | **不动**：动它要连 PVC 里的文件一起换；由组包步骤书写，与产品名解耦 |
+| 容器内二进制路径 | `/app/bin/kubuddy-service` | **已改**（2026-12-06 换装）：动它要连 PVC 里的文件一起换，旧 `/app/bin/kuboard-go` 留在卷上可回滚 |
 | 数据库名 / 表前缀 | `kuboard` / `kb_` | **不动**：表前缀是对打契约的一部分（见[对打契约](/kubuddy/guide/contract.html)），改了就静默搬空数据 |
 
-`deploy/k8s-home/` 的清单仍是旧名（该集群当时不可达、无法核对线上状态），待能连上时再一并同步。
+两个环境的落地状态不同：
+
+| 环境 | 清单 | 线上 |
+| --- | --- | --- |
+| `deploy/k8s-home/`（prod-home） | `kubuddy-service` | **已下发**（2026-12-06，Pod 进程与卷内二进制均为 `kubuddy-service`） |
+| `deploy/k3s43/`（k3s43） | `kubuddy-service` | **未下发**：2026-12-06 从本机用 `kubectl --context k3s43` 探测连不上（TLS 前即超时），线上实际档位未核验。下发前必须先删旧 Deployment，否则与旧对象抢同一个 RWO PVC 与 NodePort 30893 |
 
 换句话说：**应用对象改名，命名空间、卷内路径与库表口径不动**——既拿到新名字，也不动数据与对打能力。

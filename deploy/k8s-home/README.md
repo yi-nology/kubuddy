@@ -2,7 +2,7 @@
 
 ## 目标
 
-把 Go 版 Kuboard（`kuboard-go` 后端 + `kuboard-web` 前端复刻）部署进 home-k8s 集群（K3s v1.37.0，7 节点全 arm64），
+把 Go 版 Kuboard（`kubuddy-service` 后端 + `kuboard-web` 前端复刻）部署进 home-k8s 集群（K3s v1.37.0，7 节点全 arm64），
 并让它接管该集群本身，做页面功能测试。
 
 ## 交付通道（为什么不用镜像）
@@ -12,7 +12,7 @@
 
 ```
 Mac                                     集群 (rpi5-022 / rpi5-023)
-kuboard-go (linux/arm64 静态)  ─┐
+kubuddy-service (linux/arm64 静态)  ─┐
 kuboard-web/dist                ─┼─► kuboard-bundle.tgz ─► kb-seed(alpine)
                                  │                              └─ tar -xzf → PVC(kuboard-app)
 /app/conf/config.yaml
@@ -24,7 +24,7 @@ kuboard-web/dist                ─┼─► kuboard-bundle.tgz ─► kb-seed(a
 | 文件 | 内容 |
 |---|---|
 | `00-mysql.yaml` | Namespace `kuboard` + MySQL 8.0（Deployment/Service/PVC，钉在 rpi5-023） |
-| `10-kuboard.yaml` | 应用 PVC + kuboard-go Deployment + NodePort Service（http 30893 / logstream 30894） |
+| `10-kuboard.yaml` | 应用 PVC + kubuddy-service Deployment + NodePort Service（http 30893 / logstream 30894） |
 | `deploy.sh` | bundle → apply → 播种文件 → 等就绪 → 自检 |
 
 ## 踩坑记录（都已固化进清单）
@@ -233,8 +233,8 @@ WHERE k8s_api_group = ? AND k8s_resource_name = ? ORDER BY c.name
 
 ```bash
 # 组包（后端必须带 -ldflags '-s -w'，否则二进制 97MB ⇒ 包体翻倍）
-cd kuboard-go && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags timetzdata \
-  -ldflags='-s -w' -o /tmp/kuboard-go-linux-arm64 .
+cd kubuddy-service && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags timetzdata \
+  -ldflags='-s -w' -o /tmp/kubuddy-service-linux-arm64 .
 cd ../deploy/k8s-home && bash deploy.sh bundle
 
 # 分块投递（3MB/块，逐块 sha256 对账，断了只重传那块）
@@ -242,8 +242,8 @@ bash push_bundle.sh                      # 整包 → /app
 bash push_web.sh                         # 只推前端 dist → /app/public
 
 kubectl --context prod-home -n kuboard delete pod kb-seed --wait=false
-kubectl --context prod-home -n kuboard rollout restart deploy/kuboard-go
-kubectl --context prod-home -n kuboard rollout status deploy/kuboard-go --timeout=300s
+kubectl --context prod-home -n kuboard rollout restart deploy/kubuddy-service
+kubectl --context prod-home -n kuboard rollout status deploy/kubuddy-service --timeout=300s
 ```
 
 踩坑：
@@ -604,7 +604,7 @@ chromedriver 149 **移除**了 performance log 端点（`/log` 与 `/se/log` 都
 
 ## 第十六轮：部署 vben 重写版到 10.10.10.20 ＋ 新交付通道（2026-11-30）
 
-本轮把**最新版本**（`kuboard-go` 最新后端 ＋ `kuboard-web-vben` 重写前端）部署进本环境，
+本轮把**最新版本**（`kubuddy-service` 最新后端 ＋ `kuboard-web-vben` 重写前端）部署进本环境，
 并把「VPN 断了也能部署」这件事做成可复跑脚本。
 
 ### 1. 本轮新增/改动的脚本

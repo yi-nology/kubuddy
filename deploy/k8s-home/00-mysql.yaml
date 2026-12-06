@@ -3,7 +3,7 @@ kind: Namespace
 metadata:
   name: kuboard
   labels:
-    app.kubernetes.io/name: kuboard-go
+    app.kubernetes.io/name: kubuddy-service
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

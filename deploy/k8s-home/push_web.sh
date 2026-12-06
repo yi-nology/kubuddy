@@ -28,7 +28,7 @@ resolve_repo_dir() {           # resolve_repo_dir <规范名> [别名...]
   echo "${WORKSPACE}/${canonical}"
 }
 
-SERVICE_DIR="${KUBUDDY_SERVICE_DIR:-$(resolve_repo_dir kubuddy-service kuboard-go)}"
+SERVICE_DIR="${KUBUDDY_SERVICE_DIR:-$(resolve_repo_dir kubuddy-service)}"
 FRONTEND_DIR="${KUBUDDY_FRONTEND_DIR:-$(resolve_repo_dir kubuddy-frontend kuboard-web-vben)}"
 
 WEB_TGZ=/tmp/kuboard-web.tgz

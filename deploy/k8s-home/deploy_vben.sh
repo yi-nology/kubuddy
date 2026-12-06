@@ -105,9 +105,14 @@ push() {
   k exec kb-seed -- sh -c 'cat /tmp/kbparts/part-* > /tmp/kb-bundle.tgz && sha256sum /tmp/kb-bundle.tgz'
   remote_sha=$(k exec kb-seed -- sha256sum /tmp/kb-bundle.tgz | awk '{print $1}')
   [ "$remote_sha" = "$LOCAL_SHA" ] || { echo "!! 整包校验不一致（本地 $LOCAL_SHA / 远端 $remote_sha）" >&2; exit 1; }
-  echo "==> 解包进 /app（旧 public 先备份，前端布局整目录替换）"
+  echo "==> 解包进 /app（覆盖式换装：只增不删 + 留存旧 index.html）"
+  # 为什么不再「整目录替换」：公开的 index.html 是 no-cache，但已经加载过站点的浏览器
+  # 仍持有旧 index.html，它按旧哈希去取懒加载分包（jse/xxx-<hash>.js）。整目录替换会把这些
+  # 旧分包一起删掉 ⇒ 客户端动态导入 404（43 环境实测踩过）。覆盖式换装把新文件铺上去、
+  # 旧哈希分包留在原地，两种 index.html 都能取到各自的分包。
+  # 代价是 public 会缓慢累积历史分包，需要时按 mtime 清理（见 cleanup_vben.sh）。
   k exec kb-seed -- sh -c "cd /app && \
-    ( [ -d public ] && mv public public.legacy.bak-$STAMP || true ) && \
+    ( [ -f public/index.html ] && cp public/index.html public/index.html.bak-$STAMP || true ) && \
     tar -xzf /tmp/kb-bundle.tgz && chmod +x /app/bin/kubuddy-service && \
     ls -l /app && ls /app/public | head"
 }

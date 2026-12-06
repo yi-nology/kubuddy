@@ -26,6 +26,23 @@ kuboard-web/dist                ─┼─► kuboard-bundle.tgz ─► kb-seed(a
 | `00-mysql.yaml` | Namespace `kuboard` + MySQL 8.0（Deployment/Service/PVC，钉在 rpi5-023） |
 | `10-kuboard.yaml` | 应用 PVC + kubuddy-service Deployment + NodePort Service（http 30893 / logstream 30894） |
 | `deploy.sh` | bundle → apply → 播种文件 → 等就绪 → 自检 |
+| `prune_public.sh` | 按 `index.html` 引用图清理 `/app/public` 里不再被引用的历史分包（默认 dry-run，`--apply` 才删） |
+
+### 前端换装与分包清理
+
+换装走**覆盖式只增不删**（见 `deploy_vben.sh` 里换装处的注释）：旧哈希分包留在原地，
+已加载过站点的浏览器才不会在动态导入时 404。代价是每发一版会多出约 200 个上一代分包，
+需要按引用关系清理：
+
+```bash
+bash prune_public.sh           # 只出清单（dry-run）
+bash prune_public.sh --apply   # 清单 + Pod 内 tar 备份 + 删除 + 复核
+```
+
+判定不靠时间、不靠猜测：先要求线上 `index.html` 与本地 `dist/index.html` 的 sha256 一致
+（否则本地引用图代表不了线上，直接中止），再从 `index.html` 走引用图得到可达集合，
+远端减去可达集合才是待删；待删项必须全部是内容哈希命名，且可达集合里每个文件都要与本地
+产物 sha256 相符，任何一条不符就中止。
 
 ## 踩坑记录（都已固化进清单）
 

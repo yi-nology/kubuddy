@@ -30,6 +30,25 @@ export default defineUserConfig({
   head: [
     ['meta', { name: 'theme-color', content: '#ffffff', media: '(prefers-color-scheme: light)' }],
     ['meta', { name: 'theme-color', content: '#0d1117', media: '(prefers-color-scheme: dark)' }],
+    // 品牌图标：与 kubuddy-frontend 同字节，由 frontend 仓 tools/gen_brand_icons.py 生成。
+    // 站点部署在子路径（base=/kubuddy/）⇒ head 里的 public 资源必须自带 base。
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/kubuddy/favicon.svg' }],
+    ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/kubuddy/favicon-32.png' }],
+    ['link', { rel: 'apple-touch-icon', sizes: '180x180', href: '/kubuddy/apple-touch-icon.png' }],
+    ['meta', { name: 'application-name', content: 'KuBuddy' }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:site_name', content: 'KuBuddy' }],
+    ['meta', { property: 'og:title', content: 'KuBuddy —— Kubernetes 多集群管控平台' }],
+    [
+      'meta',
+      {
+        property: 'og:description',
+        content: '集群、资源、权限、审计一处收敛：Go 服务端 + Vue 控制台，对打契约与 Kuboard v4 逐条对齐。',
+      },
+    ],
+    ['meta', { property: 'og:url', content: 'https://yi-nology.github.io/kubuddy/' }],
+    ['meta', { property: 'og:image', content: 'https://yi-nology.github.io/kubuddy/icon-512.png' }],
+    ['meta', { name: 'twitter:card', content: 'summary' }],
   ],
   theme: defaultTheme({
     logo: '/logo.svg',

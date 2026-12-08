@@ -2,6 +2,7 @@
 home: true
 title: 首页
 heroText: KuBuddy
+heroImage: /logo.svg
 tagline: Kubernetes 多集群管控平台 —— 集群、资源、权限、审计，一处收敛
 actions:
   - text: 五分钟上手

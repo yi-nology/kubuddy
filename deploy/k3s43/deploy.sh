@@ -62,8 +62,8 @@ FE_DIST="${KUBUDDY_FRONTEND_DIST:-${FRONTEND_DIR}/apps/web-ele/dist}"
 k() { kubectl --context "$CTX" "$@"; }
 
 bundle() {
-  echo "==> 组包（前端：$FE_DIST）"
-  [ -x "$BIN" ] || { echo "!! 缺少后端二进制 $BIN（先跑 GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags timetzdata -ldflags='-s -w' -o /tmp/kubuddy-service-linux-arm64 .）" >&2; exit 1; }
+  echo "==> 组包（前端：${FE_DIST}）"
+  [ -x "$BIN" ] || { echo "!! 缺少后端二进制 ${BIN}（先跑 GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags timetzdata -ldflags='-s -w' -o /tmp/kubuddy-service-linux-arm64 .）" >&2; exit 1; }
   [ -f "$FE_DIST/index.html" ] || { echo "!! 缺少前端产物 $FE_DIST/index.html" >&2; exit 1; }
   rm -rf "$STAGE"; mkdir -p "$STAGE"/{bin,conf,certs}
   cp "$BIN" "$STAGE/bin/kubuddy-service"
@@ -113,7 +113,7 @@ copy_bundle() {
   done
   rm -rf "$tmpd"
   got=$(k -n "$NS" exec kb-seed -- sh -c 'cd /tmp && cat p??? > kuboard-bundle.tgz && sha256sum kuboard-bundle.tgz' 2>/dev/null | awk '{print $1}')
-  if [ "$got" != "$want" ]; then echo "!! 分块拼回后 sha 不一致（$got != $want）" >&2; return 1; fi
+  if [ "$got" != "$want" ]; then echo "!! 分块拼回后 sha 不一致（$got != ${want}）" >&2; return 1; fi
   echo "    分块投递完成，拼回 sha 一致"
 }
 preflight_legacy_deploy() {
@@ -228,7 +228,7 @@ apply() {
     sleep 3
   done
   if [ "$ok" != 1 ]; then
-    echo "!! 外部自检失败：$URL/ping → $code（10 次探测后仍非 200）" >&2
+    echo "!! 外部自检失败：$URL/ping → ${code}（10 次探测后仍非 200）" >&2
     exit 1
   fi
   curl -s -o /dev/null -w "    $URL/ （首页） → %{http_code}\n" "$URL/"

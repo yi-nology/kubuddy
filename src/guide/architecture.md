@@ -68,6 +68,27 @@ GET /api/login.kubuddy.cn/v4/login-menu
 为什么必须分两层：Hertz 在 `ServeHTTP` 入口用**原始路径**查路由树，
 中间件里改写路径已经太晚 ⇒ 只做中间件会 404。
 
+## MCP 接入层（/mcp）
+
+MCP 端点**不在 thrift IDL 里** —— 上游是 Spring AI 单独注册的，本仓同样在
+路由装配阶段单独挂载（`router.go` 的 customizedRegister），因此它不参与
+168 条 REST 路由的对打统计，单独有测试钉住。
+
+| 层 | 位置 | 职责 |
+| --- | --- | --- |
+| 传输 | `biz/service/mcp.go` | Streamable HTTP：`initialize` / `tools/list` / `tools/call`，协议版本 `2025-03-26` |
+| 鉴权 | 同上 | `Authorization: Bearer <AK>.<SK>` 或 `Kb-Access-Key`；密钥属于哪个用户，就以谁的身份执行 |
+| 工具面 | `pkg/mcp/tools.go` | 41 个工具定义；按白名单 → RBAC → 审批门三道裁剪后才出现在 `tools/list` |
+| 写路径 | `biz/service/mcp_tools_write.go` | 真正打 K8s apiserver 的写工具 |
+| 变更计划 | `biz/service/change_plan.go` | 计划创建 / 追加 / 审批 / 一次性令牌 / 回滚，含崩溃恢复 |
+| 限流 | `biz/service/mcp_ratelimit.go` | 单用户窗口限流 |
+
+**为什么 MCP 要走同一套 RBAC**：Agent 的调用不是「系统身份」，而是「某个用户
+用某把访问密钥调用」。授权、审计、回滚归属都挂在用户与密钥上 ——
+不存在 Agent 专用超管通道，也不需要第二套权限模型。
+
+细节见 [MCP 与 Agent](/kubuddy/guide/mcp.html)。
+
 ## 前端（kubuddy-frontend）
 
 Vue 3 · Vite · TypeScript · Element Plus，pnpm workspace + turbo。

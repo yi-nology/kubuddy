@@ -68,7 +68,7 @@ bash deploy/k3s43/deploy.sh status
 > ```
 >
 > 卷上的旧二进制 `/app/bin/kuboard-go` 与 `public/index.html.bak-*` 保留，可回滚。
-## 集群自导入（kuboard 管理 43 集群自身）——已做（2026-11-23）
+## 集群自导入（kubuddy 管理 43 集群自身）——已做（2026-11-23）
 
 导入结果：**uid `a1nexfdjki68`** / 名称 `k3s43` / apiServer `https://10.60.226.43:6443`
 / 导入状态 `success` / 健康状态 `ready`。
@@ -166,7 +166,7 @@ kubectl --context k3s43 -n kuboard exec mysql-6496b6d656-v82rt -- \
    `127.0.0.1` ⇒ 用容器内 python3 做一层 TCP 中继（0.0.0.0:9223 → 127.0.0.1:9222）。
 3. **hostPath 挂宿主文件不能用 `subPath`** ⇒ kubelet 报
    `failed to prepare subPath for volumeMount`；直接挂文件（type: File）+ readOnly 即可。
-4. **kuboard 是单会话登录**：用别的客户端（curl）再登录一次，会把浏览器里的会话踢掉
+4. **kubuddy 是单会话登录**：用别的客户端（curl）再登录一次，会把浏览器里的会话踢掉
    （前端报 500 `[StaleLogin]`）。排查 UI 时别同时用 curl 登录。
 5. **ssh 到节点时通时不通**（ProxyJump 10.44.129.215）⇒ 一切通道走 kubectl API 更稳。
 

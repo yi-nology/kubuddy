@@ -1,8 +1,8 @@
-# go-kuboard 部署到 home-k8s 集群（10.10.10.20）
+# kubuddy 部署到 home-k8s 集群（10.10.10.20）
 
 ## 目标
 
-把 Go 版 Kuboard（`kubuddy-service` 后端 + `kuboard-web` 前端复刻）部署进 home-k8s 集群（K3s v1.37.0，7 节点全 arm64），
+把 Go 版 kubuddy（`kubuddy-service` 后端 + `kuboard-web` 前端复刻）部署进 home-k8s 集群（K3s v1.37.0，7 节点全 arm64），
 并让它接管该集群本身，做页面功能测试。
 
 ## 交付通道（为什么不用镜像）

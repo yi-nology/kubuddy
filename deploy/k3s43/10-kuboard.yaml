@@ -58,7 +58,7 @@ spec:
             - name: DB_USERNAME
               value: kuboard
             - name: DB_PASSWORD
-              value: "Kuboard@App123"
+              value: "<SET-AT-DEPLOY-TIME>"
           ports:
             - name: http
               containerPort: 9090

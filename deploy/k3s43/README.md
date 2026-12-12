@@ -14,7 +14,7 @@
 | 节点钉死 | rpi5-022 / rpi5-023 | **不钉死**（三台等价、无 taint；local-path 随调度绑定） |
 | NodePort | 30893/30894 | 同（43 集群实测空闲） |
 | 入口 | http://10.10.10.22:30893 | **http://10.60.226.43:30893** |
-| MySQL | 集群内 mysql:8.0（Kuboard@App123） | 同（全新库，应用首启自跑 DDL+种子） |
+| MySQL | 集群内 mysql:8.0（<SET-AT-DEPLOY-TIME>） | 同（全新库，应用首启自跑 DDL+种子） |
 
 投递通道与 home 相同：静态二进制（-tags timetzdata，alpine 无 tzdata）+ dist
 → tgz → kubectl cp 进 PVC。43 是局域网（RTT 5ms），整包 cp 可直连；若断流用
@@ -150,7 +150,7 @@ NODE_PATH=/opt/homebrew/lib/node_modules node your-script.js   # connectOverCDP(
 
 ```bash
 kubectl --context k3s43 -n kuboard exec mysql-6496b6d656-v82rt -- \
-  mysql -ukuboard -pKuboard@App123 kuboard -e \
+  mysql -ukuboard -p<SET-AT-DEPLOY-TIME> kuboard -e \
   "UPDATE kb_system_config SET value = JSON_SET(value, '$.allowMultipleLogins', true) WHERE name='ConfigLogin'"
 ```
 

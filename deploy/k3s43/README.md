@@ -43,7 +43,9 @@ KB_MYSQL_APP_PASSWORD=...
 
 ⚠️ `kb-orig`（原版 Kuboard）与 KuBuddy **共用同一 MySQL 与同一个 `kuboard` 账号**
 （库名不同：`kuboard` / `kuboard_orig`）⇒ 轮换口令时两边必须同步改，
-否则原版会一起断。
+否则原版会一起断。轮换步骤见
+`kubuddy-service/deploy/k8s-home/README.md`（2026-12-12 已整组轮换过一次：
+旧口令出现在公开 git 历史里，现已作废）。
 
 ## 运行态命名（两次改名，第二次**尚未下发**）
 

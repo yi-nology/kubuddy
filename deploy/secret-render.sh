@@ -63,8 +63,13 @@ kb_render_manifest() {
 
 # kb_render_dir <manifest_dir> <out_dir> —— 渲染含口令的清单
 kb_render_dir() {
-  local src_dir="$1" out_dir="$2"
+  local src_dir="$1" out_dir="$2" f
   mkdir -p "$out_dir"
-  kb_render_manifest "$src_dir/00-mysql.yaml" "$out_dir/00-mysql.yaml"
-  kb_render_manifest "$src_dir/10-kuboard.yaml" "$out_dir/10-kuboard.yaml"
+  for f in 00-mysql.yaml 10-kuboard.yaml 30-orig.yaml; do
+    # 注意：这里必须用 if 而不是 [ -f ] && ... ——
+    # 后者在文件不存在时返回 1，会被调用方的 set -e 当成失败直接静默退出。
+    if [ -f "$src_dir/$f" ]; then
+      kb_render_manifest "$src_dir/$f" "$out_dir/$f"
+    fi
+  done
 }

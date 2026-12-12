@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# 部署期口令注入 —— 清单里的口令一律是占位符，真值只留在本机。
+#
+# 背景：2026-12-12 起本仓转为公开仓，MySQL 口令不能留在仓库里
+#       （86e2130 把 00-mysql.yaml / 10-kuboard.yaml 里的真口令换成占位符）。
+#       但「换成占位符」不等于「部署链路还能跑」：占位符原样下发时，应用拿
+#       "<SET-AT-DEPLOY-TIME>" 当口令去连库 ⇒ MySQL 1045 access denied，
+#       而部署脚本的 rollout 仍然是绿的，故障现场与报错完全不搭（2026-12-12 实测）。
+#
+# 取值顺序（先环境变量，后本机文件）：
+#   KB_MYSQL_ROOT_PASSWORD / KB_MYSQL_APP_PASSWORD
+#   ~/.kb-local/mysql.env（KB_MYSQL_ROOT_PASSWORD=... / KB_MYSQL_APP_PASSWORD=...）
+#
+# 取不到、或取到的仍是占位符 ⇒ 直接中止，绝不把占位符原样下发。
+
+KB_SECRET_FILE="${KB_SECRET_FILE:-$HOME/.kb-local/mysql.env}"
+
+kb_load_secrets() {
+  if [ -z "${KB_MYSQL_ROOT_PASSWORD:-}" ] && [ -f "$KB_SECRET_FILE" ]; then
+    set -a
+    # shellcheck disable=SC1090
+    . "$KB_SECRET_FILE"
+    set +a
+  fi
+
+  local missing=""
+  [ -n "${KB_MYSQL_ROOT_PASSWORD:-}" ] || missing="$missing KB_MYSQL_ROOT_PASSWORD"
+  [ -n "${KB_MYSQL_APP_PASSWORD:-}" ] || missing="$missing KB_MYSQL_APP_PASSWORD"
+  if [ -n "$missing" ]; then
+    {
+      echo "!! 缺少部署期口令：$missing"
+      echo "   取值来源：环境变量，或本机文件 $KB_SECRET_FILE"
+      echo "   （公开仓不落真口令；占位符原样下发会让应用 1045 连不上库）"
+    } >&2
+    exit 1
+  fi
+
+  case "${KB_MYSQL_ROOT_PASSWORD}${KB_MYSQL_APP_PASSWORD}" in
+    *SET-AT-DEPLOY-TIME*|*__KB_MYSQL_*)
+      echo "!! 口令取值仍是占位符，拒绝下发" >&2
+      exit 1
+      ;;
+  esac
+}
+
+# sed 替换值里的 \ / & 会改变语义 ⇒ 先转义（分隔符用 |）
+kb_sed_escape() {
+  printf '%s' "$1" | sed -e 's/[\\|&]/\\&/g'
+}
+
+# kb_render_manifest <src> <dst>
+kb_render_manifest() {
+  local esc_root esc_app
+  esc_root=$(kb_sed_escape "$KB_MYSQL_ROOT_PASSWORD")
+  esc_app=$(kb_sed_escape "$KB_MYSQL_APP_PASSWORD")
+  sed -e "s|__KB_MYSQL_ROOT_PASSWORD__|${esc_root}|g" \
+      -e "s|__KB_MYSQL_APP_PASSWORD__|${esc_app}|g" "$1" > "$2"
+  if grep -qE '__KB_MYSQL_(ROOT_)?PASSWORD__|SET-AT-DEPLOY-TIME' "$2"; then
+    echo "!! 渲染后仍有未替换的占位符：$2" >&2
+    exit 1
+  fi
+}
+
+# kb_render_dir <manifest_dir> <out_dir> —— 渲染含口令的清单
+kb_render_dir() {
+  local src_dir="$1" out_dir="$2"
+  mkdir -p "$out_dir"
+  kb_render_manifest "$src_dir/00-mysql.yaml" "$out_dir/00-mysql.yaml"
+  kb_render_manifest "$src_dir/10-kuboard.yaml" "$out_dir/10-kuboard.yaml"
+}

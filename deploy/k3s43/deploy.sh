@@ -20,6 +20,9 @@ MANIFEST_DIR_OR_SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # 早先写成 "$WORKSPACE/deploy/k3s43/" 会去 apply 外层那份还叫 kuboard-go 的旧清单，
 # 结果新建 kuboard-go + 抢 NodePort 30893（改名时漏改）。
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# 部署期口令注入（公开仓不落真口令）：清单里是占位符，真值从本机取。
+# shellcheck source=../secret-render.sh
+. "$(cd "$(dirname "$0")/.." && pwd)/secret-render.sh"
 # ── 三仓路径解析（拆仓后不再写死本机路径）──────────────────────────────
 #
 # 布局约定：工作区根目录下并排放三个仓
@@ -176,10 +179,15 @@ apply() {
   preflight_legacy_deploy
   preflight_nodeports
   echo "==> [1/6] 建命名空间 + MySQL"
-  k apply --validate=false -f "$SCRIPT_DIR/00-mysql.yaml"
+  # 口令占位符 → 本机真值：缺口令就直接中止，别把占位符发下去（应用会 1045）。
+  kb_load_secrets
+  KB_RENDER_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kb-render.XXXXXX")"
+  trap 'rm -rf "$KB_RENDER_DIR"' EXIT
+  kb_render_dir "$SCRIPT_DIR" "$KB_RENDER_DIR"
+  k apply --validate=false -f "$KB_RENDER_DIR/00-mysql.yaml"
   k -n "$NS" rollout status deploy/mysql --timeout=300s
   echo "==> [2/6] 建应用 PVC / 播种 Pod / Deployment"
-  k apply --validate=false -f "$SCRIPT_DIR/10-kuboard.yaml"
+  k apply --validate=false -f "$KB_RENDER_DIR/10-kuboard.yaml"
   # 重发幂等：上一轮的 kb-seed 用 --wait=false 删除，可能仍在 terminating；
   # 直接 apply 会撞 "object is being deleted"。先等它真正消失。
   k -n "$NS" delete pod kb-seed --ignore-not-found --wait=true

@@ -14,11 +14,36 @@
 | 节点钉死 | rpi5-022 / rpi5-023 | **不钉死**（三台等价、无 taint；local-path 随调度绑定） |
 | NodePort | 30893/30894 | 同（43 集群实测空闲） |
 | 入口 | http://10.10.10.22:30893 | **http://10.60.226.43:30893** |
-| MySQL | 集群内 mysql:8.0（<SET-AT-DEPLOY-TIME>） | 同（全新库，应用首启自跑 DDL+种子） |
+| MySQL | 集群内 mysql:8.0（口令部署期注入，见下） | 同（全新库，应用首启自跑 DDL+种子） |
 
 投递通道与 home 相同：静态二进制（-tags timetzdata，alpine 无 tzdata）+ dist
 → tgz → kubectl cp 进 PVC。43 是局域网（RTT 5ms），整包 cp 可直连；若断流用
 `CTX=k3s43 bash deploy/k8s-home/push_bundle.sh`（分块+sha256）兜底。
+
+## 部署期口令注入（公开仓改造后必读）
+
+本仓已转公开，**清单里不落真口令**：
+
+| 占位符 | 含义 | 出现在 |
+|---|---|---|
+| `__KB_MYSQL_ROOT_PASSWORD__` | MySQL root 口令 | `00-mysql.yaml` |
+| `__KB_MYSQL_APP_PASSWORD__` | 应用库口令（DB_PASSWORD / MYSQL_PASSWORD） | `00-mysql.yaml`、`10-kuboard.yaml` |
+
+真值只在本机，取值顺序：**环境变量 → 本机文件** `~/.kb-local/mysql.env`：
+
+```bash
+KB_MYSQL_ROOT_PASSWORD=...
+KB_MYSQL_APP_PASSWORD=...
+```
+
+`deploy.sh apply` 会调 `deploy/secret-render.sh` 把占位符渲染成真值后再 apply；
+**取不到口令就直接中止**，绝不把占位符原样下发（那会让应用拿
+"<SET-AT-DEPLOY-TIME>" 当口令连库 ⇒ MySQL 1045，而 rollout 仍是绿的，
+报错现场与故障完全不搭 —— 2026-12-12 实测踩到）。
+
+⚠️ `kb-orig`（原版 Kuboard）与 KuBuddy **共用同一 MySQL 与同一个 `kuboard` 账号**
+（库名不同：`kuboard` / `kuboard_orig`）⇒ 轮换口令时两边必须同步改，
+否则原版会一起断。
 
 ## 运行态命名（两次改名，第二次**尚未下发**）
 
@@ -149,8 +174,12 @@ NODE_PATH=/opt/homebrew/lib/node_modules node your-script.js   # connectOverCDP(
 401 `[StaleLogin]`）。已把系统配置 `ConfigLogin.allowMultipleLogins` 置 true：
 
 ```bash
-kubectl --context k3s43 -n kuboard exec mysql-6496b6d656-v82rt -- \
-  mysql -ukuboard -p<SET-AT-DEPLOY-TIME> kuboard -e \
+# 口令从本机注入文件取，不落命令行历史
+source ~/.kb-local/mysql.env
+MYSQL_POD=$(kubectl --context k3s43 -n kuboard get pod -l app=mysql \
+  -o jsonpath='{.items[0].metadata.name}')
+kubectl --context k3s43 -n kuboard exec "$MYSQL_POD" -- \
+  mysql -ukuboard -p"$KB_MYSQL_APP_PASSWORD" kuboard -e \
   "UPDATE kb_system_config SET value = JSON_SET(value, '$.allowMultipleLogins', true) WHERE name='ConfigLogin'"
 ```
 

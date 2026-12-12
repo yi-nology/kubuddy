@@ -56,7 +56,7 @@ spec:
             - name: DB_USERNAME
               value: kuboard
             - name: DB_PASSWORD
-              value: "<SET-AT-DEPLOY-TIME>"
+              value: "__KB_MYSQL_APP_PASSWORD__"
           ports:
             - name: http
               containerPort: 9090

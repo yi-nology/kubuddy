@@ -70,13 +70,13 @@ spec:
             - name: TZ
               value: Asia/Shanghai
             - name: MYSQL_ROOT_PASSWORD
-              value: "<SET-AT-DEPLOY-TIME>"
+              value: "__KB_MYSQL_ROOT_PASSWORD__"
             - name: MYSQL_DATABASE
               value: kuboard
             - name: MYSQL_USER
               value: kuboard
             - name: MYSQL_PASSWORD
-              value: "<SET-AT-DEPLOY-TIME>"
+              value: "__KB_MYSQL_APP_PASSWORD__"
           ports:
             - containerPort: 3306
           volumeMounts:

@@ -28,6 +28,19 @@ kuboard-web/dist                ─┼─► kuboard-bundle.tgz ─► kb-seed(a
 | `deploy.sh` | bundle → apply → 播种文件 → 等就绪 → 自检 |
 | `prune_public.sh` | 按 `index.html` 引用图清理 `/app/public` 里不再被引用的历史分包（默认 dry-run，`--apply` 才删） |
 
+## 部署期口令注入（公开仓改造后必读）
+
+本仓已转公开，**清单里不落真口令**：`00-mysql.yaml` 用
+`__KB_MYSQL_ROOT_PASSWORD__` / `__KB_MYSQL_APP_PASSWORD__`，
+`10-kuboard.yaml` 的 `DB_PASSWORD` 用 `__KB_MYSQL_APP_PASSWORD__`。
+
+真值只在本机，取值顺序：**环境变量 → 本机文件** `~/.kb-local/mysql.env`
+（`KB_MYSQL_ROOT_PASSWORD=...` / `KB_MYSQL_APP_PASSWORD=...`）。
+
+`deploy.sh apply` 会调 `../secret-render.sh` 渲染占位符后再 apply；
+**取不到口令直接中止**，绝不把占位符原样下发（应用会拿占位符当口令连库 ⇒
+MySQL 1045，而 rollout 仍是绿的，报错现场与故障完全不搭 —— 2026-12-12 实测踩到）。
+
 ### 前端换装与分包清理
 
 换装走**覆盖式只增不删**（见 `deploy_vben.sh` 里换装处的注释）：旧哈希分包留在原地，

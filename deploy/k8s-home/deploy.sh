@@ -27,6 +27,9 @@ NODEPORT=30893
 # 本地目录名可能与仓名不同（历史遗留），故先按规范名找、再按候选别名找。
 # 全部可用环境变量覆盖：KUBUDDY_WORKSPACE / KUBUDDY_SERVICE_DIR / KUBUDDY_FRONTEND_DIR。
 MANIFEST_DIR="$(cd "$(dirname "$0")" && pwd)"   # 本清单目录（不依赖本机绝对路径）
+# 部署期口令注入（公开仓不落真口令）：清单里是占位符，真值从本机取。
+# shellcheck source=../secret-render.sh
+. "$(cd "$(dirname "$0")/.." && pwd)/secret-render.sh"
 WORKSPACE="${KUBUDDY_WORKSPACE:-$(cd "$(dirname "$0")/../../.." && pwd)}"
 
 resolve_repo_dir() {           # resolve_repo_dir <规范名> [别名...]
@@ -167,10 +170,15 @@ apply() {
   preflight_legacy_deploy
   preflight_nodeports
   echo "==> [1/6] 建命名空间 + MySQL"
-  k apply --validate=false -f "$MANIFEST_DIR/00-mysql.yaml"
+  # 口令占位符 → 本机真值：缺口令就直接中止，别把占位符发下去（应用会 1045）。
+  kb_load_secrets
+  KB_RENDER_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kb-render.XXXXXX")"
+  trap 'rm -rf "$KB_RENDER_DIR"' EXIT
+  kb_render_dir "$MANIFEST_DIR" "$KB_RENDER_DIR"
+  k apply --validate=false -f "$KB_RENDER_DIR/00-mysql.yaml"
   k -n "$NS" rollout status deploy/mysql --timeout=300s
   echo "==> [2/6] 建应用 PVC / 播种 Pod / Deployment"
-  k apply --validate=false -f "$MANIFEST_DIR/10-kuboard.yaml"
+  k apply --validate=false -f "$KB_RENDER_DIR/10-kuboard.yaml"
   k apply --validate=false -f "$MANIFEST_DIR/05-seed.yaml"
   k -n "$NS" wait --for=condition=Ready pod/kb-seed --timeout=180s
   echo "==> [3/6] 投递应用包到 PVC"

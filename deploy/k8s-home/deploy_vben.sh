@@ -62,10 +62,25 @@ bundle() {
   rm -rf "$STAGE"; mkdir -p "$STAGE"/{bin,conf,certs}
   cp "$BIN" "$STAGE/bin/kubuddy-service"
   cp -R "$FE_DIST" "$STAGE/public"
+  # ISSUE-144 根因（2026-12-14 已定位）：cp -R 会**忠实复制**构建产物目录里字面存在的
+  # ._* AppleDouble 伴生文件；bsdtar 的 COPYFILE_DISABLE=1 只控制 tar 自己吐不吐伴生
+  # 条目，**不会剔除已存在的字面文件** ⇒ 伴生文件随包进 PVC 的 /app/public，把
+  # prune_public.sh 卡在「待删里有非内容哈希命名条目」（2026-12-14 两轮实测带进
+  # 4172 / 592 个）。伴生文件的来源是构建产物目录被复制到不支持 xattr 的卷时 macOS
+  # 逐个生成（⇒ 文件总数与伴生数约 1:1）——仓内产物本机复测为 0 个，故这是**环境侧
+  # 产物目录**的偶发污染，不是打包脚本自己生成的。
+  # ⇒ 处置：组包前在 stage 目录里剔干净（源头不外带），解包后那步仍留作兜底。
+  _adl=$(find "$STAGE" -name '._*' | wc -l | tr -d ' ')
+  if [ "$_adl" != "0" ]; then
+    find "$STAGE" -name '._*' -delete
+    find "$STAGE" -type d -name '__MACOSX' -prune -exec rm -rf {} + 2>/dev/null || true
+  fi
+  echo "    组包剔除 AppleDouble 伴生文件：$_adl 个"
   cp "$SERVICE_DIR/conf/config.yaml" "$STAGE/conf/config.yaml"
   cp /etc/ssl/cert.pem "$STAGE/certs/ca-certificates.crt"
   chmod +x "$STAGE/bin/kubuddy-service"
-  tar -czf "$TGZ" -C "$STAGE" .
+  # COPYFILE_DISABLE=1：不让 bsdtar 把自己那套 AppleDouble 元数据写进包（见 ISSUE-144）。
+  COPYFILE_DISABLE=1 tar -czf "$TGZ" -C "$STAGE" .
   echo "    $(du -h "$TGZ" | cut -f1)  $TGZ"
   shasum -a 256 "$TGZ"
 }

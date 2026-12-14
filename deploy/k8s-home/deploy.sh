@@ -63,16 +63,31 @@ bundle() {
   rm -rf "$STAGE"; mkdir -p "$STAGE"/{bin,conf,certs}
   cp "$BIN" "$STAGE/bin/kubuddy-service"
   cp -R "$FRONTEND_DIR/apps/web-ele/dist" "$STAGE/public"
+  # ISSUE-144（2026-12-14 定位）：伴生文件进包的路径是**字面文件被 cp -R 复制**
+  # ——构建产物目录里一旦存在 ._* （macOS 把目录复制到不支持 xattr 的卷时逐个生成，
+  # 故伴生数与文件数接近 1:1），cp -R 会原样搬进 stage；而 bsdtar 默认把 ._* 当
+  # AppleDouble 元数据**跳过**，所以只有「显式加 COPYFILE_DISABLE=1」时才会真打进包
+  #（实测：不带 flag 包内 0 条，带上则出现 ./public/._b.css）。
+  # 历史事故：2026-12-14 两轮发版各带进 4172 / 592 个，把 prune_public.sh 卡在
+  # 「待删里有非内容哈希命名条目」。仓内产物本机复测为 0 个 ⇒ 属**环境侧产物目录**
+  # 的偶发污染，不是打包脚本自己生成的。
+  # ⇒ 处置：组包前在 stage 里剔干净（源头不外带），解包后那步仍留作兜底；
+  #   并且**不要**加 COPYFILE_DISABLE=1（见下方 tar 前的说明）。
+  _adl=$(find "$STAGE" -name '._*' | wc -l | tr -d ' ')
+  if [ "$_adl" != "0" ]; then
+    find "$STAGE" -name '._*' -delete
+    find "$STAGE" -type d -name '__MACOSX' -prune -exec rm -rf {} + 2>/dev/null || true
+  fi
+  echo "    组包剔除 AppleDouble 伴生文件：$_adl 个"
   cp "$SERVICE_DIR/conf/config.yaml" "$STAGE/conf/config.yaml"
   cp /etc/ssl/cert.pem "$STAGE/certs/ca-certificates.crt"
   chmod +x "$STAGE/bin/kubuddy-service"
-  # COPYFILE_DISABLE=1：macOS 的 bsdtar 对带扩展属性的文件可能写入 AppleDouble
-  # 伴生条目（._*），一旦进包就会随解包落进 PVC 的 /app/public，让 prune_public.sh
-  # 因「非内容哈希命名」中止（2026-12-14 两轮各带进 4172 / 592 个，须手工清）。
-  # 本机复测：置位与不置位、对本仓产物（都带 com.apple.provenance）打出的包都是
-  # 0 个伴生条目 ⇒ **根因未定位**，此处只是防御性设置；真正的兜底在解包那步的
-  # find -name "._*" -delete。
-  COPYFILE_DISABLE=1 tar -czf "$TGZ" -C "$STAGE" .
+  # ⚠️ 不要加 COPYFILE_DISABLE=1（2026-12-14 实测，方向相反）：
+  #   · 不带它时 bsdtar 把 ._* 当 AppleDouble 元数据 ⇒ **自动跳过**，包内 0 条；
+  #   · 带它时 bsdtar 把 ._* 当**普通文件** ⇒ 照打进去（实测包内出现 ./public/._b.css）。
+  # 伴生条目进包的真正路径是字面文件被 cp -R 复制进 stage（见下方剔除逻辑），
+  # 加 flag 只会让剔除失效。
+  tar -czf "$TGZ" -C "$STAGE" .
   echo "    $(du -h "$TGZ" | cut -f1)  $TGZ"
   shasum -a 256 "$TGZ"
 }

@@ -66,7 +66,13 @@ bundle() {
   cp "$SERVICE_DIR/conf/config.yaml" "$STAGE/conf/config.yaml"
   cp /etc/ssl/cert.pem "$STAGE/certs/ca-certificates.crt"
   chmod +x "$STAGE/bin/kubuddy-service"
-  tar -czf "$TGZ" -C "$STAGE" .
+  # COPYFILE_DISABLE=1：macOS 的 bsdtar 对带扩展属性的文件可能写入 AppleDouble
+  # 伴生条目（._*），一旦进包就会随解包落进 PVC 的 /app/public，让 prune_public.sh
+  # 因「非内容哈希命名」中止（2026-12-14 两轮各带进 4172 / 592 个，须手工清）。
+  # 本机复测：置位与不置位、对本仓产物（都带 com.apple.provenance）打出的包都是
+  # 0 个伴生条目 ⇒ **根因未定位**，此处只是防御性设置；真正的兜底在解包那步的
+  # find -name "._*" -delete。
+  COPYFILE_DISABLE=1 tar -czf "$TGZ" -C "$STAGE" .
   echo "    $(du -h "$TGZ" | cut -f1)  $TGZ"
   shasum -a 256 "$TGZ"
 }
@@ -183,7 +189,7 @@ apply() {
   k -n "$NS" wait --for=condition=Ready pod/kb-seed --timeout=180s
   echo "==> [3/6] 投递应用包到 PVC"
   copy_bundle
-  k -n "$NS" exec kb-seed -- sh -c 'cd /app && tar -xzf /tmp/kuboard-bundle.tgz && chmod +x /app/bin/kubuddy-service && ls -l /app/bin /app/public/index.html'
+  k -n "$NS" exec kb-seed -- sh -c 'cd /app && tar -xzf /tmp/kuboard-bundle.tgz && chmod +x /app/bin/kubuddy-service && find /app/public -type f -name "._*" -delete && ls -l /app/bin /app/public/index.html'
   k -n "$NS" delete pod kb-seed --wait=false
   echo "==> [4/6] 等后端就绪"
   k -n "$NS" rollout status deploy/kubuddy-service --timeout=300s

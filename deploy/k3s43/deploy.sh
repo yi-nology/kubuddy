@@ -74,7 +74,13 @@ bundle() {
   cp "$SERVICE_DIR/conf/config.yaml" "$STAGE/conf/config.yaml"
   cp /etc/ssl/cert.pem "$STAGE/certs/ca-certificates.crt"
   chmod +x "$STAGE/bin/kubuddy-service"
-  tar -czf "$TGZ" -C "$STAGE" .
+  # COPYFILE_DISABLE=1：macOS 的 bsdtar 对带扩展属性的文件可能写入 AppleDouble
+  # 伴生条目（._*），一旦进包就会随解包落进 PVC 的 /app/public，让 prune_public.sh
+  # 因「非内容哈希命名」中止（2026-12-14 两轮各带进 4172 / 592 个，须手工清）。
+  # 本机复测：置位与不置位、对本仓产物（都带 com.apple.provenance）打出的包都是
+  # 0 个伴生条目 ⇒ **根因未定位**，此处只是防御性设置；真正的兜底在解包那步的
+  # find -name "._*" -delete。
+  COPYFILE_DISABLE=1 tar -czf "$TGZ" -C "$STAGE" .
   echo "    $(du -h "$TGZ" | cut -f1)  $TGZ"
   shasum -a 256 "$TGZ"
 }
@@ -200,7 +206,7 @@ apply() {
   # 留在原地不影响新版（新 index.html 只引用自己那批哈希），再按引用图清理：
   #   CTX=k3s43 bash ../k8s-home/prune_public.sh --apply
   # 只换 index.html 不够（新旧布局不同），所以仍整包覆盖解压，只是**不删**。
-  k -n "$NS" exec kb-seed -- sh -c 'cd /app && cp -p public/index.html public/index.html.bak-$(date +%Y%m%d-%H%M%S) && tar -xzf /tmp/kuboard-bundle.tgz && chmod +x /app/bin/kubuddy-service && ls -l /app/bin /app/public/index.html'
+  k -n "$NS" exec kb-seed -- sh -c 'cd /app && cp -p public/index.html public/index.html.bak-$(date +%Y%m%d-%H%M%S) && tar -xzf /tmp/kuboard-bundle.tgz && chmod +x /app/bin/kubuddy-service && find /app/public -type f -name "._*" -delete && ls -l /app/bin /app/public/index.html'
   k -n "$NS" delete pod kb-seed --wait=false
   # 重发时新包是在**已运行的 pod 里**被替换的：Linux 上运行中进程仍持有旧 inode，
   # 只做 rollout status 会立刻返回绿、实际还在跑旧二进制（首启无此问题，重发会静默漏更）。

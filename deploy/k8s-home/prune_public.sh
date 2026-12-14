@@ -100,8 +100,24 @@ missing = [p for p in keep - backs if not (dist / p).exists()]
 if missing: sys.exit('!! 保留集合里有本地产物缺文件：%s' % missing[:5])
 bad = [p for p in keep - backs if remote.get(p) != hashlib.sha256((dist / p).read_bytes()).hexdigest()]
 if bad: sys.exit('!! 保留集合与本地 dist 不一致（%d 项，例：%s）' % (len(bad), bad[:3]))
-dead_bad = [p for p in dead if not re.search(r'-[A-Za-z0-9_-]+\.(js|css)$', p)]
-if dead_bad: sys.exit('!! 待删里有非内容哈希命名条目：%s' % dead_bad[:5])
+# 只删「内容哈希命名」的旧代分包（css/ js/ jse/ 下的 <name>-<hash>.js|css）。
+# 引用图之外还可能挂着**常驻静态资源**（favicon-48.png / icon-192.png / swagger-ui/* 等），
+# 它们不参与「代」的轮换、删了会 404 ⇒ 保留，不再因此中止整轮清理。
+# （早前的中止规则让本脚本在现网每轮都跑不通：2026-12-14 实测两次 —— 先被 macOS
+#   伴生文件 ._* 触发，再被图标类文件触发。）
+def _is_hashed_chunk(path):
+    name = path.rsplit('/', 1)[-1]
+    for ext in ('.js', '.css'):
+        if name.endswith(ext):
+            stem = name[:-len(ext)]
+            tail = stem.rsplit('-', 1)[-1] if '-' in stem else ''
+            return len(tail) == 8 and all(c.isalnum() or c in '_-' for c in tail)
+    return False
+
+kept_static = [p for p in dead if not _is_hashed_chunk(p)]
+if kept_static:
+    print('    保留非哈希命名条目 %d 个（例：%s）' % (len(kept_static), kept_static[:4]))
+dead = [p for p in dead if _is_hashed_chunk(p)]
 pathlib.Path(sys.argv[3]).write_text('\n'.join(dead) + ('\n' if dead else ''))
 print('    保留 %d ｜待删 %d' % (len(keep), len(dead)))
 PY

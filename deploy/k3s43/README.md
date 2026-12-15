@@ -70,9 +70,18 @@ KB_MYSQL_APP_PASSWORD=...
 ## 用法
 
 ```bash
-# 1) 交叉编译（在 kubuddy-service 仓；本机目录名仍是 kubuddy-service）
-GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags timetzdata \
-  -ldflags='-s -w' -o /tmp/kubuddy-service-linux-arm64 .
+# 1) 交叉编译（在 kubuddy-service 仓）
+#    两套版本变量都要注入：pkg/version（版本/诊断）与 oekit/core/version
+#    （/metrics 的 app_build_info{commit,branch,build_time}，不注入恒为 unknown）。
+MOD=github.com/yi-nology/kubuddy-service
+COMMIT=$(git rev-parse --short HEAD); BRANCH=$(git rev-parse --abbrev-ref HEAD)
+BT=$(date -u +%Y-%m-%dT%H:%M:%SZ); VER=$(git describe --tags --always 2>/dev/null || echo v0.3.16)
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -tags timetzdata \
+  -ldflags "-s -w \
+    -X $MOD/pkg/version.version=$VER -X $MOD/pkg/version.commit=$COMMIT -X $MOD/pkg/version.buildTime=$BT \
+    -X github.com/oekit/core/version.Version=$VER -X github.com/oekit/core/version.BuildCommit=$COMMIT \
+    -X github.com/oekit/core/version.BuildBranch=$BRANCH -X github.com/oekit/core/version.BuildTime=$BT" \
+  -o /tmp/kubuddy-service-linux-arm64 .
 
 # 2) 部署（组包+播种+等就绪+自检）
 bash deploy/k3s43/deploy.sh apply

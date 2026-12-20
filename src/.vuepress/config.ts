@@ -21,7 +21,21 @@ try {
 }
 
 export default defineUserConfig({
-  bundler: viteBundler(),
+  bundler: viteBundler({
+    configureVite: (config, isServer) => {
+      // @vuepress/theme-default rc.144 起客户端代码拆到 @vuepress/theme-helper，
+      // 而 bundler-vite rc.33 的 ssr.noExternal 未收录它 ⇒ SSR 外部化后由 Node
+      // 原生加载 @internal/* 虚拟模块报 ERR_MODULE_NOT_FOUND，这里显式内联。
+      if (isServer) {
+        config.ssr ??= {}
+        const prev = config.ssr.noExternal
+        config.ssr.noExternal = [
+          ...(Array.isArray(prev) ? prev : prev ? [prev] : []),
+          '@vuepress/theme-helper',
+        ]
+      }
+    },
+  }),
   base: '/kubuddy/',
   lang: 'zh-CN',
   title: 'KuBuddy',

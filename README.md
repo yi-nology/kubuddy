@@ -8,6 +8,7 @@
 | --- | --- |
 | [yi-nology/kubuddy-service](https://github.com/yi-nology/kubuddy-service) | Go 服务端 |
 | [yi-nology/kubuddy-frontend](https://github.com/yi-nology/kubuddy-frontend) | 控制台前端 |
+| [yi-nology/kubuddy-sdk](https://github.com/yi-nology/kubuddy-sdk) | Go SDK、观察授权工具与契约 |
 | **yi-nology/kubuddy**（本仓） | 官网 · 文档 · 版本页 · 部署清单 |
 
 线上地址：<https://yi-nology.github.io/kubuddy/>

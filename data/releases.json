@@ -2,6 +2,24 @@
   "$comment": "跨仓版本清单 —— 站点版本页的单一真相源。每个条目记录一次发布的三仓版本号、上游基线与亮点；逐仓的详细变更在各自仓的 CHANGELOG.md 里，本文件不复制，避免漂移。",
   "releases": [
     {
+      "version": "v0.5.0",
+      "date": "2026-12-24",
+      "upstreamBaseline": "v4.3.3.0",
+      "repos": {
+        "service": "v0.5.0",
+        "frontend": "v0.5.0",
+        "site": "v0.5.0",
+        "go": "go/v0.5.0"
+      },
+      "summary": "发布中心可以按服务独立核对 Deployment 与运行镜像。本版也更新了 OIDC 会话、配置加载和控制台健康诊断页。",
+      "highlights": [
+        "每个调用方可独立配置集群、命名空间、Deployment、容器和过期时间。支持凭据轮换，已有单条策略仍可使用。详见[服务间接入指南](/kubuddy/guide/sdk.html)。",
+        "Go SDK 可复用 NNS 发现客户端，按请求读取挂载凭据，区分目标缺失、采样过期、滚动中和镜像漂移。",
+        "OIDC 增加多受众校验，完善令牌续期、撤销与背通道登出。控制台更新了平台健康诊断页。",
+        "**升级前请检查启动配置。** 新版使用 `-config etc/config.yaml`，移除了旧参数、旧配置键与部分认证兼容逻辑。请先阅读[迁移清单](https://github.com/yi-nology/kubuddy-service/blob/v0.5.0/docs/upgrade-v0.5.0.md)。"
+      ]
+    },
+    {
       "version": "v0.1.2",
       "date": "2026-12-01",
       "upstreamBaseline": "v4.3.3.0",

@@ -62,6 +62,9 @@ for (const rel of releases) {
       problems.push(`${rel.version} 缺少 repos.${key}`)
     }
   }
+  if (rel.repos?.go && !/^go\/v\d+\.\d+\.\d+$/.test(rel.repos.go)) {
+    problems.push(`${rel.version} 的 Go SDK 标签格式不对`)
+  }
   if (!Array.isArray(rel.highlights) || rel.highlights.length === 0) {
     problems.push(`${rel.version} 没有 highlights`)
   }
@@ -78,10 +81,14 @@ function detailPage(rel) {
     ['服务端', rel.repos.service, 'https://github.com/yi-nology/kubuddy-service'],
     ['控制台前端', rel.repos.frontend, 'https://github.com/yi-nology/kubuddy-frontend'],
     ['官网与部署清单', rel.repos.site, 'https://github.com/yi-nology/kubuddy'],
+    ...(rel.repos.go ? [['Go SDK', rel.repos.go, 'https://github.com/yi-nology/kubuddy-sdk']] : []),
   ]
     .map(([name, v, url]) => `| ${name} | [${v}](${url}/releases/tag/${v}) |`)
     .join('\n')
 
+  const sdkReleaseLink = rel.repos.go
+    ? `\n- [Go SDK ${rel.repos.go}](https://github.com/yi-nology/kubuddy-sdk/releases/tag/${rel.repos.go})`
+    : ''
   return `---
 title: ${rel.version}
 date: ${rel.date}
@@ -114,7 +121,7 @@ ${rel.highlights.map((h) => `- ${h}`).join('\n')}
 
 - [服务端 ${rel.repos.service}](https://github.com/yi-nology/kubuddy-service/releases/tag/${rel.repos.service})
 - [控制台 ${rel.repos.frontend}](https://github.com/yi-nology/kubuddy-frontend/releases/tag/${rel.repos.frontend})
-- [官网与部署清单 ${rel.repos.site}](https://github.com/yi-nology/kubuddy/releases/tag/${rel.repos.site})
+- [官网与部署清单 ${rel.repos.site}](https://github.com/yi-nology/kubuddy/releases/tag/${rel.repos.site})${sdkReleaseLink}
 
 > 部署清单里的镜像 tag 请与上表的**服务端版本**对齐。
 `
@@ -137,7 +144,7 @@ title: 版本发布记录
 
 # 版本发布记录
 
-KuBuddy 的三个仓（服务端 / 控制台 / 官网）**版本同轨**：一次发布打同样的版本号。
+KuBuddy 的服务端、控制台和官网使用相同的产品版本号。各版本详情页也会列出对应的 [Go SDK](/kubuddy/guide/sdk.html) 版本（如有）。
 
 本页是**跨仓版本矩阵**的索引 —— 每一行给出一次发布的三仓版本号，
 据此可以确定部署清单该用哪个镜像 tag。

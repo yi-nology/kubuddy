@@ -9,7 +9,7 @@
 #   5. 换前端**整目录替换**（legacy assets/ 布局与 vben js/+css/+jse/ 布局不可混搭）。
 #
 # 用法：bash deploy_vben.sh [bundle|apply|status]
-set -uo pipefail
+set -euo pipefail
 
 # ── 三仓路径解析（拆仓后不再写死本机路径）──────────────────────────────
 #
@@ -55,11 +55,22 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 k()  { bash "$K" -n "$NS" "$@"; }
 kc() { bash "$K" "$@"; }
 
+# 增量投递只重启现有 Deployment。使用旧参数的集群须先升级清单。
+check_start_command() {
+  local startup
+  startup=$(k get deploy kubuddy-service -o 'jsonpath={range .spec.template.spec.containers[?(@.name=="kubuddy-service")]}{.command[*]}{" "}{.args[*]}{end}')
+  if [[ "$startup" =~ (^|[[:space:]])--?conf([[:space:]=]|$) || "$startup" == *"/app/conf/config.yaml"* ]]; then
+    echo "!! 仍在使用旧启动配置。请先用 deploy.sh 升级清单至 -config /app/etc/config.yaml。" >&2
+    exit 1
+  fi
+}
+
 bundle() {
   echo "==> 组包（前端：vben ⇒ $FE_DIST）"
   [ -x "$BIN" ] || { echo "!! 缺少后端二进制 $BIN" >&2; exit 1; }
   [ -f "$FE_DIST/index.html" ] || { echo "!! 缺少前端产物 $FE_DIST/index.html" >&2; exit 1; }
-  rm -rf "$STAGE"; mkdir -p "$STAGE"/{bin,conf,certs}
+  [ -s "$SERVICE_DIR/etc/config.yaml" ] || { echo "!! 缺少 etc/config.yaml" >&2; exit 1; }
+  rm -rf "$STAGE"; mkdir -p "$STAGE"/{bin,etc,certs}
   cp "$BIN" "$STAGE/bin/kubuddy-service"
   cp -R "$FE_DIST" "$STAGE/public"
   # ISSUE-144 根因（2026-12-14 已定位）：cp -R 会**忠实复制**构建产物目录里字面存在的
@@ -76,7 +87,7 @@ bundle() {
     find "$STAGE" -type d -name '__MACOSX' -prune -exec rm -rf {} + 2>/dev/null || true
   fi
   echo "    组包剔除 AppleDouble 伴生文件：$_adl 个"
-  cp "$SERVICE_DIR/conf/config.yaml" "$STAGE/conf/config.yaml"
+  cp "$SERVICE_DIR/etc/config.yaml" "$STAGE/etc/config.yaml" || exit 1
   cp /etc/ssl/cert.pem "$STAGE/certs/ca-certificates.crt"
   chmod +x "$STAGE/bin/kubuddy-service"
   # COPYFILE_DISABLE=1：不让 bsdtar 把自己那套 AppleDouble 元数据写进包（见 ISSUE-144）。
@@ -128,7 +139,7 @@ push() {
   # 代价是 public 会缓慢累积历史分包，需要时按 mtime 清理（见 cleanup_vben.sh）。
   k exec kb-seed -- sh -c "cd /app && \
     ( [ -f public/index.html ] && cp public/index.html public/index.html.bak-$STAMP || true ) && \
-    tar -xzf /tmp/kb-bundle.tgz && chmod +x /app/bin/kubuddy-service && \
+    tar -xzf /tmp/kb-bundle.tgz && test -s /app/etc/config.yaml && chmod +x /app/bin/kubuddy-service && \
     ls -l /app && ls /app/public | head"
 }
 
@@ -165,8 +176,8 @@ status() {
 
 case "${1:-apply}" in
   bundle) bundle ;;
-  apply) bundle; apply ;;
-  push) push ;;
+  apply) check_start_command; bundle; apply ;;
+  push) check_start_command; push ;;
   status) status ;;
   *) echo "用法: $0 {bundle|apply|push|status}" >&2; exit 2 ;;
 esac

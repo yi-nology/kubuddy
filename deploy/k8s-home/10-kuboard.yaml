@@ -39,7 +39,7 @@ spec:
         - name: kubuddy-service
           image: alpine:3.20
           imagePullPolicy: IfNotPresent
-          command: ["sh", "-c", "exec /app/bin/kubuddy-service -conf /app/conf/config.yaml"]
+          command: ["sh", "-c", "exec /app/bin/kubuddy-service -config /app/etc/config.yaml"]
           env:
             - name: TZ
               value: Asia/Shanghai

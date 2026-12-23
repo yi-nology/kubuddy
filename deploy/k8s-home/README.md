@@ -1,5 +1,7 @@
 # kubuddy 部署到 home-k8s 集群（10.10.10.20）
 
+> 从 v0.3.x 升级至 v0.5.0 时先阅读[升级清单](https://github.com/yi-nology/kubuddy-service/blob/v0.5.0/docs/upgrade-v0.5.0.md)。旧 Deployment 使用的 `-conf` 已移除。首次迁移请同步更新启动命令和配置文件，例如使用本目录的 `deploy.sh`。仅重启现有 Deployment 的两个增量脚本会在检测到旧参数时停止。
+
 ## 目标
 
 把 Go 版 kubuddy（`kubuddy-service` 后端 + `kuboard-web` 前端复刻）部署进 home-k8s 集群（K3s v1.37.0，7 节点全 arm64），
@@ -15,7 +17,7 @@ Mac                                     集群 (rpi5-022 / rpi5-023)
 kubuddy-service (linux/arm64 静态)  ─┐
 kuboard-web/dist                ─┼─► kuboard-bundle.tgz ─► kb-seed(alpine)
                                  │                              └─ tar -xzf → PVC(kuboard-app)
-/app/conf/config.yaml
+/app/etc/config.yaml
 /app/certs/ca-certificates.crt  ─┘
 ```
 

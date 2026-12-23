@@ -13,7 +13,17 @@ KuBuddy 的 K8s 部署清单在**本仓**的 `deploy/` 目录下，版本与官�
 | `deploy/k3s43/` | k3s 集群（10.60.226.43） | MySQL · 应用 PVC/Deployment · 播种 Pod · 浏览器（Playwright） |
 | `deploy/k8s-home/` | home-k8s 集群（10.10.10.20） | 同上，另含分块投递与跳板机直投两套兜底通道 |
 
-## 部署模型：不走镜像仓库
+## 选择部署方式
+
+服务端[发布页](https://github.com/yi-nology/kubuddy-service/releases)提供 Linux AMD64、Linux ARM64 和 macOS ARM64 二进制。多架构容器镜像为 `ghcr.io/yi-nology/kubuddy-service:v0.5.0`。[镜像清单](https://github.com/yi-nology/kubuddy-service/releases/download/v0.5.0/image-manifest.json)、[固定摘要的部署样例](https://github.com/yi-nology/kubuddy-service/releases/download/v0.5.0/kuboard-v0.5.0.yaml) 和 [SHA-256 校验文件](https://github.com/yi-nology/kubuddy-service/releases/download/v0.5.0/kubuddy-image-checksums.txt) 均随服务端发布。前端静态资源可从[控制台发布页](https://github.com/yi-nology/kubuddy-frontend/releases/tag/v0.5.0)单独获取。
+
+::: warning 使用部署样例前
+样例包含环境相关的存储卷、命名空间和口令占位符。先按目标环境调整，配置数据库与服务发现，并使用 Secret 注入凭据。不要直接应用原始样例。
+:::
+
+v0.5.0 使用 `-config /app/etc/config.yaml`。从旧版升级时同步更换 Deployment 命令并在 PVC 准备好新配置，详见[版本与升级](/kubuddy/guide/versions.html)。以下脚本适用于静态二进制和 PVC 部署。
+
+## PVC 部署
 
 本地镜像仓库需要认证、节点 SSH 不通 ⇒ **不用镜像**，改为：
 
@@ -49,7 +59,7 @@ KuBuddy 的 K8s 部署清单在**本仓**的 `deploy/` 目录下，版本与官�
 # 1. 交叉编译后端（在服务端仓里）
 cd ../kubuddy-service
 GOOS=linux GOARCH=arm64 CGO_ENABLED=0 \
-  go build -tags timetzdata -ldflags='-s -w' \
+  go build -tags timetzdata -ldflags="-s -w -X github.com/yi-nology/kubuddy-service/pkg/version.version=$(git describe --tags --always --dirty)" \
   -o /tmp/kubuddy-service-linux-arm64 .
 
 # 2. 构建控制台（在控制台仓里）
@@ -65,7 +75,7 @@ bash deploy/k3s43/deploy.sh apply
 
 | 子命令 | 做什么 |
 | --- | --- |
-| `bundle` | 只组包（bin + public + conf + certs → `/tmp/kuboard-bundle.tgz`），并打印 sha256 |
+| `bundle` | 只组包（bin + public + etc + certs → `/tmp/kuboard-bundle.tgz`），并打印 sha256 |
 | `apply` | 组包 + 部署 + 播种 + 等就绪 + 自检 |
 | `status` | 看 Pod / Service / Deployment / PVC 与最近日志 |
 
@@ -98,9 +108,8 @@ bash deploy/k3s43/deploy.sh apply
 `/ping` 免鉴权；用带鉴权的接口探活会返回 401，被误判成「部署失败」。
 :::
 
-::: danger 清单里的凭据是明文
-`deploy/*/00-mysql.yaml` 里的数据库口令是明文，**仅适用于开发/测试集群**。
-生产部署请用 Secret 引用或外部密钥管理，不要把真实口令提交进仓库。
+::: warning 凭据管理
+使用 Secret 引用或外部密钥管理。清单中的口令占位符需要在部署时注入，请勿把真实口令提交进仓库。
 :::
 
 ## 运行态命名：哪些跟着改了、哪些没动

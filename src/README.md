@@ -31,27 +31,29 @@ features:
 
 <div class="home-punch"><strong>「KuBuddy 是 Kuboard v4 的 Go 复刻与演进版」</strong>—— 对打契约与上游完全一致，路由、菜单、资源模型逐条对齐；品牌、版本体系与发布链路全部独立。</div>
 
-<div class="home-install"><span class="prompt">▸</span>git clone https://github.com/yi-nology/kubuddy-service.git && cd kubuddy-service && make build</div>
+<div class="home-install"><span class="prompt">▸</span>git clone --branch v0.5.0 https://github.com/yi-nology/kubuddy-service.git && cd kubuddy-service && make build</div>
 
 <div class="home-links">
   <a class="chip" href="/kubuddy/guide/quickstart.html">五分钟上手</a>
   <a class="chip" href="/kubuddy/guide/architecture.html">系统架构</a>
   <a class="chip" href="/kubuddy/guide/deploy.html">部署指南</a>
   <a class="chip" href="/kubuddy/guide/versions.html">版本与升级</a>
+  <a class="chip" href="/kubuddy/guide/sdk.html">Go SDK 服务接入</a>
   <a class="chip" href="/kubuddy/guide/mcp.html">MCP 与 Agent</a>
   <a class="chip" href="/kubuddy/guide/contract.html">对打契约</a>
   <a class="chip" href="/kubuddy/changelog/">版本发布记录</a>
   <a class="chip chip-ai" href="https://github.com/yi-nology/kubuddy-service">服务端 GitHub &#8599;</a>
 </div>
 
-## 三个仓，各司其职
+## 代码与文档
 
-KuBuddy 拆成三个独立仓，各自独立发版、版本同轨：
+服务端、控制台和官网使用同一产品版本号。Go SDK 的标签以 `go/` 开头。
 
 | 仓 | 内容 | 技术栈 |
 | --- | --- | --- |
 | [yi-nology/kubuddy-service](https://github.com/yi-nology/kubuddy-service) | 服务端：路由与菜单下发、集群接入、资源模型、权限与审计 | Go · Hertz |
 | [yi-nology/kubuddy-frontend](https://github.com/yi-nology/kubuddy-frontend) | 控制台前端 | Vue 3 · Vite · TypeScript · Element Plus |
+| [yi-nology/kubuddy-sdk](https://github.com/yi-nology/kubuddy-sdk) | [只读查询与部署核对](/kubuddy/guide/sdk.html)、REST 和 MCP | Go · Kitex |
 | [yi-nology/kubuddy](https://github.com/yi-nology/kubuddy)（本仓） | 官网 · 文档 · 版本页 · K8s 部署清单 | VuePress |
 
 <div class="home-table-note">版本号唯一真相源是 <strong>git tag</strong>：打 tag 即发布，CHANGELOG 自动生成，一致性有门禁守。</div>
@@ -67,6 +69,7 @@ KuBuddy 拆成三个独立仓，各自独立发版、版本同轨：
 | 权限 | 用户、用户组、角色；集群与命名空间授权；MFA 绑定与解绑 |
 | 审计 | 审计事件检索、审计策略、容器日志流审计 |
 | 运维 | 系统配置、健康检查、许可证、备份与恢复 |
+| 服务接入 | 通过 NNS 发现只读 RPC，核对 Deployment、缓存与运行镜像，支持多服务独立授权 |
 | Agent | MCP 端点与访问密钥、41 个工具、变更计划审批、一次性令牌、计划回滚、Prometheus 查询、Pod exec 策略 |
 
 ## Agent 能动手，也收得住
@@ -93,13 +96,14 @@ Agent 对集群的每次变更，都落在这条闭环上：
 
 ```bash
 # 1. 服务端
-git clone https://github.com/yi-nology/kubuddy-service.git
+git clone --branch v0.5.0 https://github.com/yi-nology/kubuddy-service.git
 cd kubuddy-service
 make build                       # 产出 bin/kubuddy
-./bin/kubuddy -conf conf/config.yaml   # 默认监听 :9090
+# 配置数据库与初始管理员密码后启动，详见五分钟上手
+./bin/kubuddy -config etc/config.yaml
 
-# 2. 控制台前端
-git clone https://github.com/yi-nology/kubuddy-frontend.git
+# 2. 在另一个终端，回到工作区根目录构建控制台
+git clone --branch v0.5.0 https://github.com/yi-nology/kubuddy-frontend.git
 cd kubuddy-frontend
 pnpm install && pnpm build:ele   # 产出 apps/web-ele/dist
 ```

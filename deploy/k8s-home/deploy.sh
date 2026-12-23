@@ -5,7 +5,7 @@
 # 改为「静态二进制 + 前端 dist 打包成 tgz → kubectl cp 进 PVC → alpine 容器里执行」。
 #
 # 用法：
-#   bash deploy.sh bundle     # 组包（bin/public/conf/certs → /tmp/kuboard-bundle.tgz）
+#   bash deploy.sh bundle     # 组包（bin/public/etc/certs → /tmp/kuboard-bundle.tgz）
 #   bash deploy.sh apply      # 部署 + 播种文件 + 等待就绪 + 自检
 #   bash deploy.sh status     # 查看状态
 set -euo pipefail
@@ -50,6 +50,7 @@ SERVICE_DIR="${KUBUDDY_SERVICE_DIR:-$(resolve_repo_dir kubuddy-service)}"
 FRONTEND_DIR="${KUBUDDY_FRONTEND_DIR:-$(resolve_repo_dir kubuddy-frontend kuboard-web-vben)}"
 
 BIN="${KUBUDDY_BIN:-/tmp/kubuddy-service-linux-arm64}"
+FE_DIST="${KUBUDDY_FRONTEND_DIST:-${FRONTEND_DIR}/apps/web-ele/dist}"
 STAGE=/tmp/kuboard-bundle
 TGZ=/tmp/kuboard-bundle.tgz
 URL="http://10.10.10.22:${NODEPORT}"
@@ -59,10 +60,11 @@ k() { kubectl --context "$CTX" "$@"; }
 bundle() {
   echo "==> 组包"
   [ -x "$BIN" ] || { echo "!! 缺少后端二进制 $BIN（先跑 GOOS=linux GOARCH=arm64 go build -tags timetzdata）" >&2; exit 1; }
-  [ -f "$FRONTEND_DIR/apps/web-ele/dist/index.html" ] || { echo "!! 缺少前端 dist/index.html" >&2; exit 1; }
-  rm -rf "$STAGE"; mkdir -p "$STAGE"/{bin,conf,certs}
+  [ -f "$FE_DIST/index.html" ] || { echo "!! 缺少前端 dist/index.html" >&2; exit 1; }
+  [ -s "$SERVICE_DIR/etc/config.yaml" ] || { echo "!! 缺少 etc/config.yaml" >&2; exit 1; }
+  rm -rf "$STAGE"; mkdir -p "$STAGE"/{bin,etc,certs}
   cp "$BIN" "$STAGE/bin/kubuddy-service"
-  cp -R "$FRONTEND_DIR/apps/web-ele/dist" "$STAGE/public"
+  cp -R "$FE_DIST" "$STAGE/public"
   # ISSUE-144（2026-12-14 定位）：伴生文件进包的路径是**字面文件被 cp -R 复制**
   # ——构建产物目录里一旦存在 ._* （macOS 把目录复制到不支持 xattr 的卷时逐个生成，
   # 故伴生数与文件数接近 1:1），cp -R 会原样搬进 stage；而 bsdtar 默认把 ._* 当
@@ -79,7 +81,7 @@ bundle() {
     find "$STAGE" -type d -name '__MACOSX' -prune -exec rm -rf {} + 2>/dev/null || true
   fi
   echo "    组包剔除 AppleDouble 伴生文件：$_adl 个"
-  cp "$SERVICE_DIR/conf/config.yaml" "$STAGE/conf/config.yaml"
+  cp "$SERVICE_DIR/etc/config.yaml" "$STAGE/etc/config.yaml" || exit 1
   cp /etc/ssl/cert.pem "$STAGE/certs/ca-certificates.crt"
   chmod +x "$STAGE/bin/kubuddy-service"
   # ⚠️ 不要加 COPYFILE_DISABLE=1（2026-12-14 实测，方向相反）：
@@ -204,9 +206,11 @@ apply() {
   k -n "$NS" wait --for=condition=Ready pod/kb-seed --timeout=180s
   echo "==> [3/6] 投递应用包到 PVC"
   copy_bundle
-  k -n "$NS" exec kb-seed -- sh -c 'cd /app && tar -xzf /tmp/kuboard-bundle.tgz && chmod +x /app/bin/kubuddy-service && find /app/public -type f -name "._*" -delete && ls -l /app/bin /app/public/index.html'
+  k -n "$NS" exec kb-seed -- sh -c 'cd /app && tar -xzf /tmp/kuboard-bundle.tgz && test -s /app/etc/config.yaml && chmod +x /app/bin/kubuddy-service && find /app/public -type f -name "._*" -delete && ls -l /app/bin /app/public/index.html'
   k -n "$NS" delete pod kb-seed --wait=false
   echo "==> [4/6] 等后端就绪"
+  # 重发时清单可能未变化，必须让新进程读取本次投递的二进制及配置。
+  k -n "$NS" rollout restart deploy/kubuddy-service
   k -n "$NS" rollout status deploy/kubuddy-service --timeout=300s
   echo "==> [5/6] 节点侧自检（/ping 免鉴权；用带鉴权的接口会返回 401 误判为失败）"
   k -n "$NS" exec deploy/kubuddy-service -- sh -c 'wget -qO- http://127.0.0.1:9090/ping; echo'

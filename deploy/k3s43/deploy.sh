@@ -7,7 +7,7 @@
 # 端口沿用 30893/30894（43 集群实测空闲）。
 #
 # 用法：
-#   bash deploy.sh bundle     # 组包（bin/public/conf/certs → /tmp/kuboard-bundle.tgz）
+#   bash deploy.sh bundle     # 组包（bin/public/etc/certs → /tmp/kuboard-bundle.tgz）
 #   bash deploy.sh apply      # 组包 + 部署 + 播种 + 等就绪 + 自检
 #   bash deploy.sh status     # 查看状态
 set -euo pipefail
@@ -68,7 +68,8 @@ bundle() {
   echo "==> 组包（前端：${FE_DIST}）"
   [ -x "$BIN" ] || { echo "!! 缺少后端二进制 ${BIN}（先跑 GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags timetzdata -ldflags='-s -w' -o /tmp/kubuddy-service-linux-arm64 .）" >&2; exit 1; }
   [ -f "$FE_DIST/index.html" ] || { echo "!! 缺少前端产物 $FE_DIST/index.html" >&2; exit 1; }
-  rm -rf "$STAGE"; mkdir -p "$STAGE"/{bin,conf,certs}
+  [ -s "$SERVICE_DIR/etc/config.yaml" ] || { echo "!! 缺少 etc/config.yaml" >&2; exit 1; }
+  rm -rf "$STAGE"; mkdir -p "$STAGE"/{bin,etc,certs}
   cp "$BIN" "$STAGE/bin/kubuddy-service"
   cp -R "$FE_DIST" "$STAGE/public"
   # ISSUE-144（2026-12-14 定位）：伴生文件进包的路径是**字面文件被 cp -R 复制**
@@ -87,7 +88,7 @@ bundle() {
     find "$STAGE" -type d -name '__MACOSX' -prune -exec rm -rf {} + 2>/dev/null || true
   fi
   echo "    组包剔除 AppleDouble 伴生文件：$_adl 个"
-  cp "$SERVICE_DIR/conf/config.yaml" "$STAGE/conf/config.yaml"
+  cp "$SERVICE_DIR/etc/config.yaml" "$STAGE/etc/config.yaml" || exit 1
   cp /etc/ssl/cert.pem "$STAGE/certs/ca-certificates.crt"
   chmod +x "$STAGE/bin/kubuddy-service"
   # ⚠️ 不要加 COPYFILE_DISABLE=1（2026-12-14 实测，方向相反）：
@@ -221,7 +222,7 @@ apply() {
   # 留在原地不影响新版（新 index.html 只引用自己那批哈希），再按引用图清理：
   #   CTX=k3s43 bash ../k8s-home/prune_public.sh --apply
   # 只换 index.html 不够（新旧布局不同），所以仍整包覆盖解压，只是**不删**。
-  k -n "$NS" exec kb-seed -- sh -c 'cd /app && cp -p public/index.html public/index.html.bak-$(date +%Y%m%d-%H%M%S) && tar -xzf /tmp/kuboard-bundle.tgz && chmod +x /app/bin/kubuddy-service && find /app/public -type f -name "._*" -delete && ls -l /app/bin /app/public/index.html'
+  k -n "$NS" exec kb-seed -- sh -c 'cd /app && { [ ! -f public/index.html ] || cp -p public/index.html public/index.html.bak-$(date +%Y%m%d-%H%M%S); } && tar -xzf /tmp/kuboard-bundle.tgz && test -s /app/etc/config.yaml && chmod +x /app/bin/kubuddy-service && find /app/public -type f -name "._*" -delete && ls -l /app/bin /app/public/index.html'
   k -n "$NS" delete pod kb-seed --wait=false
   # 重发时新包是在**已运行的 pod 里**被替换的：Linux 上运行中进程仍持有旧 inode，
   # 只做 rollout status 会立刻返回绿、实际还在跑旧二进制（首启无此问题，重发会静默漏更）。

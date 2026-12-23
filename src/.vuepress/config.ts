@@ -79,12 +79,14 @@ export default defineUserConfig({
     navbar: [
       { text: '指南', link: '/guide/' },
       { text: '部署', link: '/guide/deploy.html' },
+      { text: 'SDK', link: '/guide/sdk.html' },
       { text: 'MCP', link: '/guide/mcp.html' },
       { text: '版本', link: '/changelog/' },
       {
         text: '仓库',
         children: [
           { text: '服务端', link: 'https://github.com/yi-nology/kubuddy-service' },
+          { text: 'SDK', link: 'https://github.com/yi-nology/kubuddy-sdk' },
           { text: '前端', link: 'https://github.com/yi-nology/kubuddy-frontend' },
           { text: '官网与文档（本仓）', link: 'https://github.com/yi-nology/kubuddy' },
         ],
@@ -98,6 +100,7 @@ export default defineUserConfig({
             { text: '快速开始', link: '/guide/quickstart.html' },
             { text: '系统架构', link: '/guide/architecture.html' },
             { text: '部署指南', link: '/guide/deploy.html' },
+            { text: 'Go SDK 服务接入', link: '/guide/sdk.html' },
             { text: 'MCP 与 Agent', link: '/guide/mcp.html' },
             { text: '版本与升级', link: '/guide/versions.html' },
             { text: '对打契约', link: '/guide/contract.html' },

@@ -4,7 +4,7 @@ title: 系统架构
 
 # 系统架构
 
-KuBuddy 由三个独立仓组成，服务端与前端通过 HTTP 契约通信，部署清单与文档在本仓。
+KuBuddy 控制台通过 HTTP 访问服务端，其他服务可以通过 Go SDK 访问只读 RPC。部署清单与文档在本仓。
 
 ```
 ┌──────────────────┐        ┌─────────────────────┐
@@ -103,6 +103,10 @@ Vue 3 · Vite · TypeScript · Element Plus，pnpm workspace + turbo。
 | `scripts/` | 仓内工具与版本脚本 |
 
 前端**不内置业务路由表**——它只消费后端下发的菜单（见上）。
+
+## Go SDK（kubuddy-sdk）
+
+发布中心通过 NNS 发现 `kubuddy-rpc`，用限定范围的凭据请求 Deployment 缓存和运行中的 Pod 采样，再用自己的 Kubernetes 只读权限独立获取 Deployment。SDK 负责核对两份数据，调用方决定镜像准入规则。通用只读查询使用独立的机器账号。详见 [Go SDK 服务接入](/kubuddy/guide/sdk.html)。
 
 ## 站点与部署清单（kubuddy）
 

@@ -5,7 +5,7 @@
 # 而「Pod 从跳板机 wget」是集群内出网下载，一次到位（实测 23MB 数秒完成）。
 #
 # 前置：跳板机已放好 /tmp/kuboard-bundle-vben.tgz 并起了 HTTP 服务（:8899）。
-set -uo pipefail
+set -euo pipefail
 # k.sh 与本脚本同目录（拆仓后不再写死本机绝对路径）
 K="$(cd "$(dirname "$0")" && pwd)/k.sh"
 NS=kuboard
@@ -17,6 +17,17 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 
 k() { bash "$K" -n "$NS" "$@"; }
 
+# 增量投递只重启现有 Deployment。使用旧参数的集群须先升级清单。
+check_start_command() {
+  local startup
+  startup=$(k get deploy kubuddy-service -o 'jsonpath={range .spec.template.spec.containers[?(@.name=="kubuddy-service")]}{.command[*]}{" "}{.args[*]}{end}')
+  if [[ "$startup" =~ (^|[[:space:]])--?conf([[:space:]=]|$) || "$startup" == *"/app/conf/config.yaml"* ]]; then
+    echo "!! 仍在使用旧启动配置。请先用 deploy.sh 升级清单至 -config /app/etc/config.yaml。" >&2
+    exit 1
+  fi
+}
+
+check_start_command
 echo "==> [1/4] Pod 下载应用包"
 k exec kb-seed -- sh -c "wget -q -T 60 -O /tmp/$FILE http://$BRIDGE:$PORT/$FILE" || {
   echo "!! 下载失败" >&2; exit 1; }
@@ -29,8 +40,7 @@ echo "    远端 sha256 = $GOT"
 echo "==> [3/4] 解包进 PVC（前端整目录替换，旧目录留备份）"
 k exec kb-seed -- sh -c "cd /app && \
   ( [ -d public ] && mv public public.legacy.bak-$STAMP || true ) && \
-  rm -rf bin conf certs && \
-  tar -xzf /tmp/$FILE && chmod +x /app/bin/kubuddy-service && \
+  tar -xzf /tmp/$FILE && test -s /app/etc/config.yaml && chmod +x /app/bin/kubuddy-service && \
   ls -l /app && echo '--- public ---' && ls /app/public && \
   echo '--- 前端指纹 ---' && grep -o 'js/[A-Za-z0-9_-]*\.js' /app/public/index.html | head -3"
 

@@ -4,6 +4,12 @@ title: 版本与升级
 
 # 版本与升级
 
+## 升级到 v0.5.0
+
+升级前请备份数据库、密钥、现有配置与部署清单。将旧启动参数 `-conf` 和 `conf/config.yaml` 迁至 `-config etc/config.yaml`。PVC 部署要同时更新挂载文件和容器命令。单独替换二进制会导致旧启动参数失效。
+
+请按[迁移清单](https://github.com/yi-nology/kubuddy-service/blob/v0.5.0/docs/upgrade-v0.5.0.md)逐项核对 OIDC、Webhook 响应签名、数据库列和其他客户端调用。使用[多服务观察授权](/kubuddy/guide/sdk.html)前先升级所有服务端副本。
+
 ## 两个版本号
 
 KuBuddy 有两个版本号，**语义不同、互不冒充**：
@@ -52,6 +58,8 @@ git tag v0.2.0 && git push origin v0.2.0
 没打 tag 时它当然还没有该版本的条目，那时检查会变成死循环。
 
 ## 三仓版本怎么对齐
+
+服务端、控制台和官网的产品标签均为 `v0.5.0`。Go SDK 位于模块子目录，Git 标签为 `go/v0.5.0`，安装时使用 `go get github.com/yi-nology/kubuddy-sdk/go@v0.5.0`。
 
 一次发布 = 三个仓各打一个**同名**的 tag。站点的
 [版本页](/kubuddy/changelog/) 由 `data/releases.json` 生成，

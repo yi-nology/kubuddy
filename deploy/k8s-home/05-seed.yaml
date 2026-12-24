@@ -1,3 +1,20 @@
+# 播种 Pod：给现役应用卷提供一个「能挂上卷」的挂载点，用于投递 / 换卷 / 灌内容。
+#
+# 为什么需要它：应用 Pod 调度不上时（PV node affinity 指向宕机节点、镜像拉不到等），
+# 仍要有一个能挂卷的 Pod 才能处置 —— 2026-12-14 rpi5-022 事故就是靠临时种子 Pod
+# 建新卷 kuboard-app-v3 并灌内容救回来的（docs/incident-rpi5-022-pvc-2026-12-14.md）。
+#
+# 本文件曾随 #51 被删除，但那是**内容过期**、不是方案被否定：
+# deploy.sh / deploy_vben.sh / deliver_vben.sh 与 README 仍引用它 ⇒ 删了反而让三份脚本全断。
+# 这里按现网实况重建，逐条对应 #51 当初列的问题：
+#   1. claimName: kuboard-app → kuboard-app-v3
+#      （旧卷 kuboard-app 已随事故清理；现役卷 v3 的 PV 钉在 rpi5-023）。
+#   2. **删掉 nodeSelector**：PV 的 nodeAffinity 已把卷钉在 rpi5-023，
+#      再钉 hostname 会与之冲突 ⇒ Pod 永远 Pending（事故文档的根因教训）。
+#      只有「尚未绑定的卷」才需要 nodeSelector 来选节点（WaitForFirstConsumer）；
+#      已绑定的卷由调度器按 PV 亲和自动落到正确节点。
+#   3. restartPolicy: Always → Never：旧版 sleep 1800 + Always ⇒ 每 30 分钟被无限拉起
+#      （现网实测 29h 重启 58 次，纯噪音）。Never ⇒ 到点自行退出，不再拉起。
 apiVersion: v1
 kind: Pod
 metadata:
@@ -6,13 +23,14 @@ metadata:
   labels:
     app: kb-seed
 spec:
-  nodeSelector:
-    kubernetes.io/hostname: rpi5-022
+  restartPolicy: Never
   tolerations:
+    # rpi5-023 带 CriticalAddonsOnly（NoExecute）污点，不容忍就调度不上去
     - key: CriticalAddonsOnly
       operator: Equal
       value: "true"
       effect: NoExecute
+    # 三台 rpi5 都是 control-plane，保留容忍以免换卷后落到别的控制面节点时被拒
     - key: node-role.kubernetes.io/control-plane
       operator: Exists
       effect: NoSchedule
@@ -20,11 +38,12 @@ spec:
     - name: seed
       image: alpine:3.20
       imagePullPolicy: IfNotPresent
-      command: ["sh", "-c", "sleep 1800"]
+      # 只在投递期间存活（脚本结束会删掉本 Pod）；到点即停、不重启（见上 restartPolicy）
+      command: ["sh", "-c", "sleep 7200"]
       volumeMounts:
         - name: app
           mountPath: /app
   volumes:
     - name: app
       persistentVolumeClaim:
-        claimName: kuboard-app
+        claimName: kuboard-app-v3

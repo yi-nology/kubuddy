@@ -19,7 +19,7 @@ APPLY=0
 
 JUMP="10.10.30.1"          # bridge-studio 跳板
 NS="kuboard"
-CTX="prod-home-tunnel"
+CTX="prod-home"   # 原为 prod-home-tunnel；隧道未拉起时该 context 必然失败
 LOCAL_PORTS="16444 30893 31306 13316"
 
 say() { printf '%s\n' "$*"; }

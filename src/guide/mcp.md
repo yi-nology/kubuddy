@@ -147,11 +147,15 @@ POST /api/mcp.kuboard.cn/v4/change-plans/{planId}/rollback
   强制审批门禁与变更计划审批链路均可用；`tools/list` 的工具名、description、
   inputSchema 与原版逐字节一致。
 - **只读可用**：21 个只读工具全部跑通（含 `prometheus_query`、`exec_pod` 白名单）。
-- **写路径仍在修**：`apply_k8s` 新建对象、`patch_k8s` / `scale_workload` /
-  `restart_workload` / `drain_node` 等路径当前未通过（PATCH 内容类型与存在性探测两处缺陷），
-  修复进度见服务端仓 [docs/ISSUES.md](https://github.com/yi-nology/kubuddy-service/blob/main/docs/ISSUES.md)。
+- **写路径可用**：2026-12-10 已修复 ISSUE-140 的五类写路径缺陷（`apply_k8s` 新建对象、
+  `patch_k8s` 等 PATCH 内容类型、`delete_collection` 的传播策略、`evict_pod` / `drain_node`
+  的 force/grace/dryRun 透传、`restart_workload` 的注解键），单测钉住请求形态并在 k3s43
+  真实集群活体验证 8 项；修复明细见服务端仓
+  [docs/ISSUES.md](https://github.com/yi-nology/kubuddy-service/blob/main/docs/ISSUES.md)。
+- **审批门禁不变**：写路径可用不等于可绕过审批 —— `requireApprovalForAgentWrites` 默认仍为
+  `true`，开启时写工具对 Agent 不可见，所有变更仍须走「提议 → 审批 → 执行 → 审计 → 回滚」；
+  只有显式关闭该开关，写工具才直接可见（仍受 RBAC 与审计约束）。
 - **控制台缺一个便利项**：「访问密钥」页还没有原版那个「复制 MCP 配置」对话框，
   客户端配置需按上面的片段手填。
 
-在写路径修完之前，建议把 `requireApprovalForAgentWrites` 保持 `true`，
-并只给 Agent 签发只读工具可见的密钥。
+建议保持 `requireApprovalForAgentWrites` 为 `true`，并只给 Agent 授予它实际需要的工具与资源权限。

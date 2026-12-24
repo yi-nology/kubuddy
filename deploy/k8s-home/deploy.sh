@@ -14,7 +14,8 @@ CTX="${CTX:-prod-home}"
 NS=kuboard
 TARGET_SVC=kuboard        # 本清单里的 Service 名（端口守卫用）
 MANIFEST_DIR_OR_SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-NODE_APP=rpi5-022
+# 不再钉 nodeSelector：调度位置由 local-path PV 的 nodeAffinity 决定
+# （钉死 hostname 会与 PV 亲和冲突 ⇒ Pod 永远 Pending，见 docs/incident-rpi5-022-pvc-2026-12-14.md）
 NODE_DB=rpi5-023
 NODEPORT=30893
 # ── 三仓路径解析（拆仓后不再写死本机路径）──────────────────────────────
@@ -53,7 +54,8 @@ BIN="${KUBUDDY_BIN:-/tmp/kubuddy-service-linux-arm64}"
 FE_DIST="${KUBUDDY_FRONTEND_DIST:-${FRONTEND_DIR}/apps/web-ele/dist}"
 STAGE=/tmp/kuboard-bundle
 TGZ=/tmp/kuboard-bundle.tgz
-URL="http://10.10.10.22:${NODEPORT}"
+# rpi5-022（10.10.10.22）已于 2026-12-14 整机失联 ⇒ 入口改用存活节点；NodePort 在任一 Ready 节点上都可达
+URL="http://10.10.10.21:${NODEPORT}"
 
 k() { kubectl --context "$CTX" "$@"; }
 
@@ -135,7 +137,7 @@ copy_bundle() {
 }
 preflight_legacy_deploy() {
   # 改名守卫（2026-12-06）：Deployment 名换过两轮 kuboard-go → kubuddy → kubuddy-service，
-  # 新旧名字**共用同一个 RWO PVC（kuboard-app）与容器端口 9090（NodePort 30893）** ⇒
+  # 新旧名字**共用同一个 RWO PVC（kuboard-app-v3）与容器端口 9090（NodePort 30893）** ⇒
   # 旧名 Deployment 还在就 apply 新清单，新 Pod 会卡在挂载/端口上，或者反过来把 PVC 抢走。
   # 这里不猜，检测到旧名就中止，并打印处置顺序。
   local legacy found=""
@@ -147,7 +149,7 @@ preflight_legacy_deploy() {
   if [ -n "$found" ]; then
     {
       echo "!! 检测到旧的 Deployment:${found}"
-      echo "   它与本清单的 kubuddy-service 共用 RWO PVC kuboard-app 与 NodePort 30893，"
+      echo "   它与本清单的 kubuddy-service 共用 RWO PVC kuboard-app-v3 与 NodePort 30893，"
       echo "   直接下发会让新 Pod 起不来（或两者互相抢挂载）。请先删旧、确认 Pod 消失，再重跑："
       echo "       kubectl --context ${CTX} -n ${NS} delete deploy <上面列出的旧名>"
       echo "   卷上的旧二进制 /app/bin/kuboard-go 保留，可回滚。"
@@ -206,17 +208,46 @@ apply() {
   k -n "$NS" wait --for=condition=Ready pod/kb-seed --timeout=180s
   echo "==> [3/6] 投递应用包到 PVC"
   copy_bundle
-  k -n "$NS" exec kb-seed -- sh -c 'cd /app && tar -xzf /tmp/kuboard-bundle.tgz && test -s /app/etc/config.yaml && chmod +x /app/bin/kubuddy-service && find /app/public -type f -name "._*" -delete && ls -l /app/bin /app/public/index.html'
+  # 落地自证（2026-12-12 收紧）：解包失败必须立刻停。
+  # 旧实现只 ls 一下就往下走 ⇒ 半截产物会被「自检通过 + 报告完成」掩盖。
+  k -n "$NS" exec kb-seed -- sh -c 'cd /app && tar -xzf /tmp/kuboard-bundle.tgz && test -f /app/public/index.html && test -s /app/bin/kubuddy-service && test -s /app/etc/config.yaml && find /app/public -type f -name "._*" -delete && echo LANDED_OK'
+  # 指纹：解包后与重启后各取一次，用来证明「跑着的确实是刚投的那份」
+  LANDED_HTML_SHA=$(k -n "$NS" exec kb-seed -- sha256sum /app/public/index.html | awk '{print $1}')
+  LANDED_BIN_SHA=$(k -n "$NS" exec kb-seed -- sha256sum /app/bin/kubuddy-service | awk '{print $1}')
+  echo "    落地 index.html sha256 = $LANDED_HTML_SHA"
+  echo "    落地二进制 sha256      = $LANDED_BIN_SHA"
   k -n "$NS" delete pod kb-seed --wait=false
-  echo "==> [4/6] 等后端就绪"
+  echo "==> [4/6] 重启应用并等就绪"
   # 重发时清单可能未变化，必须让新进程读取本次投递的二进制及配置。
+  # ⚠️ 必须显式 rollout restart：只换文件不重启 = 静默空操作（进程仍持旧 inode）。
   k -n "$NS" rollout restart deploy/kubuddy-service
-  k -n "$NS" rollout status deploy/kubuddy-service --timeout=300s
-  echo "==> [5/6] 节点侧自检（/ping 免鉴权；用带鉴权的接口会返回 401 误判为失败）"
-  k -n "$NS" exec deploy/kubuddy-service -- sh -c 'wget -qO- http://127.0.0.1:9090/ping; echo'
+  k -n "$NS" rollout status deploy/kubuddy-service --timeout=300s || { echo "!! rollout 失败：新版本未上线（旧 Pod 可能仍在服务）" >&2; exit 1; }
+  echo "==> [5/6] 节点侧自检（/ping 免鉴权；比对实际生效的文件指纹）"
+  # 验收判据：**比对实际生效的文件指纹**，不能只看 /ping（旧 Pod 也会 pong）。
+  local i out ok=0 live_html live_bin
+  for i in $(seq 1 15); do
+    out=$(k -n "$NS" exec deploy/kubuddy-service -- sh -c 'wget -qO- http://127.0.0.1:9090/ping 2>/dev/null' 2>/dev/null || true)
+    case "$out" in
+      *pong*)
+        live_html=$(k -n "$NS" exec deploy/kubuddy-service -- sha256sum /app/public/index.html 2>/dev/null | awk '{print $1}' || true)
+        if [ "$live_html" != "$LANDED_HTML_SHA" ]; then
+          echo "    第 $i 次：/ping 已 pong，但线上 index.html 指纹不符（线上 $live_html / 落地 $LANDED_HTML_SHA）"
+          sleep 4; continue
+        fi
+        live_bin=$(k -n "$NS" exec deploy/kubuddy-service -- sha256sum /app/bin/kubuddy-service 2>/dev/null | awk '{print $1}' || true)
+        if [ "$live_bin" != "$LANDED_BIN_SHA" ]; then
+          echo "    第 $i 次：后端二进制指纹不符（线上 $live_bin / 落地 $LANDED_BIN_SHA）"
+          sleep 4; continue
+        fi
+        echo "    /ping → pong 且指纹一致（前端 $live_html / 后端 $live_bin，第 $i 次探测）"
+        ok=1; break ;;
+    esac
+    sleep 4
+  done
+  [ "$ok" = "1" ] || { echo "!! 节点侧自检失败（/ping 或指纹不匹配）" >&2; exit 1; }
   echo "==> [6/6] 本机可达性"
-  curl -s -o /dev/null -w "    http://10.10.10.22:${NODEPORT}/ping → %{http_code}\n" "http://10.10.10.22:${NODEPORT}/ping"
-  curl -s -o /dev/null -w "    http://10.10.10.22:${NODEPORT}/ (首页) → %{http_code}\n" "http://10.10.10.22:${NODEPORT}/"
+  curl -s -o /dev/null -w "    ${URL}/ping → %{http_code}\n" "${URL}/ping"
+  curl -s -o /dev/null -w "    ${URL}/ (首页) → %{http_code}\n" "${URL}/"
   echo "完成：$URL"
 }
 

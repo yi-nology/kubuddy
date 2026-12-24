@@ -84,7 +84,7 @@ bash deploy/k3s43/deploy.sh apply
 | | k3s43 | k8s-home |
 | --- | --- | --- |
 | 上下文 | `k3s43` | `prod-home` |
-| 节点 | 三台 aarch64 | rpi5-022（应用）/ rpi5-023（数据库） |
+| 节点 | 三台 aarch64 | 调度由 local-path PV 亲和决定，无钉死（现役应用卷 PV 在 rpi5-023；MySQL 钉 rpi5-023） |
 | NodePort | 30893 / 30894 | 30893 / 30894 |
 | 投递通道 | `kubectl cp` | `kubectl cp` + 分块 + 跳板机 HTTP 直投兜底 |
 
@@ -92,10 +92,15 @@ bash deploy/k3s43/deploy.sh apply
 
 ## 几个必须注意的点
 
-::: warning 重发必须整目录替换前端
-两套前端产物的目录布局不同（`js/ + css/ + jse/` 与 `assets/`），
-不可混搭、不可只换 `index.html`（引用路径会失配 ⇒ 404）。
-重发时脚本会先 `rm -rf public` 再解包。
+::: warning 重发是覆盖式只增不删，不删旧文件
+前端产物整包覆盖解压到 `/app/public`（只增不删）：整目录替换会删掉旧的哈希分包，
+已加载过旧 `index.html` 的浏览器在动态导入时立刻 404（43 环境实测踩过）。旧哈希分包
+留在原地不影响新版（新 `index.html` 只引用自己那批哈希），需要时按引用图清理：
+
+```bash
+bash deploy/k8s-home/prune_public.sh           # 只出清单（dry-run）
+bash deploy/k8s-home/prune_public.sh --apply   # 备份 + 删除 + 复核
+```
 :::
 
 ::: warning 重发后要显式重启

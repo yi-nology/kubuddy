@@ -4,7 +4,7 @@
 # 为什么不用整包 kubectl cp：它把整个文件经 apiserver 的 websocket/tar 流传输，
 # 单次 30~40MB 在 VPN 隧道（带宽 ~100KB/s 且会抖）上会 i/o timeout 断流，整包重来。
 #
-# 这里改成：本地切成 3MB 小块 → 逐块 kubectl cp 进容器 → 容器内 cat 拼回
+# 这里改成：本地切成 ≤1MB 小块 → 逐块 kubectl cp 进容器 → 容器内 cat 拼回
 # → sha256 双向对账 → 再解包进 PVC。断流只需重传那一块。
 #
 # ⚠️ 实测：本机 kubectl 的 `exec -i ... < file` **不会**把 stdin 转发进容器
@@ -19,7 +19,9 @@ POD="${2:-kb-seed}"
 TARGET="${3:-/app}"
 TGZ="${1:-/tmp/kuboard-bundle.tgz}"
 CHUNK_DIR=/tmp/kb-bundle-parts
-CHUNK_SIZE=3m
+# 分块大小必须 ≤1m：实测 3m 分块会被通道截断（本地 3145728 字节到 Pod 只剩 1671168 字节，
+# kubectl cp 却返回成功）⇒ 逐块 sha256 对账会在截断后 6 次全失败。
+CHUNK_SIZE="${CHUNK_SIZE:-1m}"
 RETRIES=6
 
 k() { kubectl --context "$CTX" -n "$NS" "$@"; }

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '要发布的 tag（如 v0.1.0）'
+        description: '要发布的 tag（如 v0.1.0，必须是仓库里已存在的 tag）'
         required: true
         type: string
 
@@ -23,6 +23,12 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          # workflow_dispatch 时按**输入的 tag** 检出（而不是默认分支）：
+          #   ① 下一道守卫「Verify release tag exists and matches HEAD」成立的前提
+          #      是 HEAD 就是那个 tag 的提交 —— dispatch 默认检出 main ⇒ 守卫恒红；
+          #   ② 产物必须与 tag 指向的代码一致（否则版本号与构建内容对不上）。
+          # tag push 时 inputs.tag 为空 ⇒ 回落 github.ref（即被推的那个 tag）。
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -30,17 +36,53 @@ jobs:
           node-version: 22
           cache: npm
 
+      # 2026-12-25 收紧：版本号解析必须落到一个**具体的 tag**。
+      # 旧实现 raw_tag 为空时无条件回落 GITHUB_REF_NAME —— workflow_dispatch 下那是
+      # 分支名（如 main）⇒ 会解析出 "vmain" 这种非法版本号并照样发布。
       - name: Resolve version
         id: version
         run: |
+          set -euo pipefail
           raw_tag="${{ inputs.tag }}"
-          [ -z "$raw_tag" ] && raw_tag="${GITHUB_REF_NAME}"
+          if [ -z "$raw_tag" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            raw_tag="${GITHUB_REF_NAME}"
+          fi
+          [ -n "$raw_tag" ] || { echo "::error::必须指定要发布的 tag（workflow_dispatch 的 tag 输入，或推送 vX.Y.Z tag）"; exit 1; }
           [ "${raw_tag:0:1}" = "v" ] || raw_tag="v${raw_tag}"
           echo "tag=${raw_tag}" >> "$GITHUB_OUTPUT"
           echo "version=${raw_tag#v}" >> "$GITHUB_OUTPUT"
 
+      # 2026-12-25 新增：**发布 tag 必须真实存在且指向本次构建的提交**。
+      # 旧实现没有任何存在性检查 ⇒ workflow_dispatch 传 v99.0.0 也能把「当前 main 的代码」
+      # 发布成一个从未存在过的 tag（softprops/action-gh-release 会从 HEAD 新建 tag）。
+      - name: Verify release tag exists and matches HEAD
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if ! git rev-parse --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::tag ${TAG} 在仓库里不存在 —— 发布版本必须是已存在的 tag（先 git tag + push）"
+            exit 1
+          fi
+          TAG_SHA=$(git rev-list -n1 "${TAG}")
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$TAG_SHA" != "$HEAD_SHA" ]; then
+            echo "::error::tag ${TAG} 指向 ${TAG_SHA}，与本次构建提交 ${HEAD_SHA} 不一致"
+            exit 1
+          fi
+          # 拒绝覆盖已存在的 Release：重发要么改 tag，要么先删 Release（避免静默替换资产）
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "::error::Release ${TAG} 已存在 —— 拒绝覆盖既有 Release（要重发请换 tag，或先删除该 Release）"
+            exit 1
+          fi
+          echo "ok: tag=${TAG} sha=${HEAD_SHA}"
+
+      # 版本号唯一真相源是 tag：它必须与 package.json / 版本清单 / 上游基线对齐
       - name: Verify version consistency
-        run: node scripts/check-version-consistency.mjs --tag ${{ steps.version.outputs.tag }}
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: node scripts/check-version-consistency.mjs --tag "$TAG"
 
       - run: npm ci
 
@@ -55,3 +97,27 @@ jobs:
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # 交付验收（fail-closed）：「创建 Release 动作成功」≠「Release 真的发布出来」。
+      # 与 kubuddy-service / kubuddy-frontend 的发布链路对齐：发布后回读一次，
+      # tag 对不上或仍是 draft 判红（官网 Release 是对外分发入口，不能静默失败）。
+      - name: Verify release published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" > /tmp/release.json
+          python3 - <<'PY'
+          import json, os, sys
+          rel = json.load(open("/tmp/release.json", encoding="utf-8"))
+          tag = os.environ["TAG"]
+          if rel.get("tag_name") != tag:
+              print("::error::Release 回读 tag 不一致：%s != %s" % (rel.get("tag_name"), tag))
+              sys.exit(1)
+          if rel.get("draft"):
+              print("::error::release %s 仍是 draft，未发布" % tag)
+              sys.exit(1)
+          assets = rel.get("assets") or []
+          print("OK release published: %s (assets=%d)" % (tag, len(assets)))
+          PY

@@ -2,7 +2,7 @@
 # 保持 kubectl port-forward 到集群内 MySQL（本地端口 13316，避开并发会话的 13306）。
 # 隧道抖动会让 port-forward 死掉 ⇒ 这里循环守护。
 set -uo pipefail
-CTX="${CTX:-prod-home-tunnel}"
+CTX="${CTX:-prod-home}"
 NS="${NS:-kuboard}"
 LOCAL="${LOCAL:-13316}"
 while true; do

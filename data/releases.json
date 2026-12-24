@@ -2,6 +2,24 @@
   "$comment": "跨仓版本清单 —— 站点版本页的单一真相源。每个条目记录一次发布的三仓版本号、上游基线与亮点；逐仓的详细变更在各自仓的 CHANGELOG.md 里，本文件不复制，避免漂移。",
   "releases": [
     {
+      "version": "v0.5.2",
+      "date": "2026-12-25",
+      "upstreamBaseline": "v4.3.3.0",
+      "repos": {
+        "service": "v0.5.2",
+        "frontend": "v0.5.2",
+        "site": "v0.5.2",
+        "go": "go/v0.5.1"
+      },
+      "summary": "审计 P2 批次修复版：服务端集中修复同步/DB/配置、备份、代理与流、Helm、部署与文档等 33 条 P2 缺陷；前端与官网同轨同步至 v0.5.2。",
+      "highlights": [
+        "同步与数据：PG DSN 按 libpq 转义口令并采纳 sslmode、MySQL/PG 设置 READ COMMITTED 隔离级别、全量同步失败退避并更新 lastClusterSync、归档范围收敛为 events、增量 MCP 变更广播补 kind/apiVersion 并剥离敏感字段、restart-full-sync 取消在途轮次、Nacos 方言覆盖后重算 SQLMode、优雅关停不写健康 error。",
+        "流与安全：/k8s-api 的 watch/follow 改为流式逐块透传（10 分钟上限）、19095 优雅关闭在飞长流与 WebSocket、三条 WS 通道入站帧上限 32KiB、日志流写超时、Helm Get 带 ctx 与 release 名校验、OIDC 背通道登出回退 idp_id_token。",
+        "备份与配置：导入 8 段改为先写库后记账、users 段恢复终端主题/过期时间/MFA 字段、导出段读取失败回 500、plan 回滚移除包级共享变量；部署模板去 runAsUser 0、镜像发布按 tag 检出、make docker 传 build-args、配置注释与文档纠偏。",
+        "前端与官网：版本号同轨至 v0.5.2（无新增代码改动，功能修复沿用 v0.5.1）；Go SDK 维持 go/v0.5.1。"
+      ]
+    },
+    {
       "version": "v0.5.1",
       "date": "2026-12-25",
       "upstreamBaseline": "v4.3.3.0",

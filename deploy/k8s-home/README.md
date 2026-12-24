@@ -13,10 +13,10 @@
 改为：**静态二进制 + 前端 dist → tar → `kubectl cp` 进 PVC → alpine 容器里执行**。
 
 ```
-Mac                                     集群 (rpi5-022 / rpi5-023)
+Mac                                     集群 (rpi5-023)
 kubuddy-service (linux/arm64 静态)  ─┐
 kuboard-web/dist                ─┼─► kuboard-bundle.tgz ─► kb-seed(alpine)
-                                 │                              └─ tar -xzf → PVC(kuboard-app)
+                                 │                              └─ tar -xzf → PVC(kuboard-app-v3)
 /app/etc/config.yaml
 /app/certs/ca-certificates.crt  ─┘
 ```
@@ -26,7 +26,7 @@ kuboard-web/dist                ─┼─► kuboard-bundle.tgz ─► kb-seed(a
 | 文件 | 内容 |
 |---|---|
 | `00-mysql.yaml` | Namespace `kuboard` + MySQL 8.0（Deployment/Service/PVC，钉在 rpi5-023） |
-| `10-kuboard.yaml` | 应用 PVC + kubuddy-service Deployment + NodePort Service（http 30893 / logstream 30894） |
+| `10-kuboard.yaml` | 应用 PVC（`kuboard-app-v3`）+ Redis + kubuddy-service Deployment（三探针 / `rpc` 9091 / preStop / 滚动策略）+ NodePort Service（http 30893 / logstream 30894）+ HPA + PDB |
 | `deploy.sh` | bundle → apply → 播种文件 → 等就绪 → 自检 |
 | `prune_public.sh` | 按 `index.html` 引用图清理 `/app/public` 里不再被引用的历史分包（默认 dry-run，`--apply` 才删） |
 
@@ -34,10 +34,11 @@ kuboard-web/dist                ─┼─► kuboard-bundle.tgz ─► kb-seed(a
 
 本仓已转公开，**清单里不落真口令**：`00-mysql.yaml` 用
 `__KB_MYSQL_ROOT_PASSWORD__` / `__KB_MYSQL_APP_PASSWORD__`，
-`10-kuboard.yaml` 的 `DB_PASSWORD` 用 `__KB_MYSQL_APP_PASSWORD__`。
+`10-kuboard.yaml` 的 `DB_PASSWORD` 用 `__KB_MYSQL_APP_PASSWORD__`、`NACOS_PASSWORD` 用 `__KB_NACOS_PASSWORD__`。
 
 真值只在本机，取值顺序：**环境变量 → 本机文件** `~/.kb-local/mysql.env`
-（`KB_MYSQL_ROOT_PASSWORD=...` / `KB_MYSQL_APP_PASSWORD=...`）。
+（`KB_MYSQL_ROOT_PASSWORD=...` / `KB_MYSQL_APP_PASSWORD=...`）；
+Nacos 口令来自 `KB_NACOS_PASSWORD` 或 `~/.kb-local/nacos.env`（清单含 `__KB_NACOS_PASSWORD__` 时缺它直接中止）。
 
 `deploy.sh apply` 会调 `../secret-render.sh` 渲染占位符后再 apply；
 **取不到口令直接中止**，绝不把占位符原样下发（应用会拿占位符当口令连库 ⇒
@@ -74,11 +75,11 @@ bash prune_public.sh --apply   # 清单 + Pod 内 tar 备份 + 删除 + 复核
 
 ## 访问
 
-- 入口：`http://10.10.10.22:30893`（NodePort，任意节点 IP 均可）
+- 入口：`http://10.10.10.21:30893`（NodePort，任意节点 IP 均可；rpi5-022 已失联）
 - 账号：`admin`；口令**已按安全要求轮换**（2026-12-06），DDL 内置的 `Kuboard123` 在部署环境已失效
   （实测：旧口令 401 / 新口令 200）。凭据在部署机
   `~/kuboard/.credentials/kubuddy-admin-prod-home`（0600），探针与浏览器脚本从这里读，**不写回仓内**。
-  再轮换一次：`python3 ../kubuddy-service/tools/rotate_admin_password.py --base http://10.10.10.22:30893`
+  再轮换一次：`python3 ../kubuddy-service/tools/rotate_admin_password.py --base http://10.10.10.21:30893`
 - 已导入集群：`home-k8s`（uid `a1epkbpw0buo`，apiServer `https://10.10.10.20:6443`）
 
 ## 前端修复：集群 uid → 列表页 clusterId（2026-11-21）

@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# 经 ssh 隧道访问 home-k8s 集群的 kubectl 助手（VPN 直连已断）。
+# 访问 home-k8s 集群的 kubectl 助手（自带重试）。
 #
 # 用法：
 #   bash k.sh get nodes                    # 集群级
 #   bash k.sh -n kuboard get pods          # 命名空间级
 #   bash k.sh exec ... -- cmd              # exec（自带重试）
 #
-# 隧道首握手常失败（TLS handshake timeout）⇒ 调用带重试。
-# ⚠️ 与同机并发会话隔离：本地端口用 13316（并发会话占 13306）。
+# 默认走**直连** context：2026-12-14 起本机到 10.10.10.20:6443 可直连（rpi5-022 宕机后
+# kubeconfig 的 prod-home 已改指活节点 10.10.10.20）。历史背景：曾因 bridge-home 失联
+# 改走 ssh 隧道 context prod-home-tunnel（127.0.0.1:16444）—— 隧道没起时该 context 必然失败，
+# 故只作为显式备选：CTX=prod-home-tunnel bash k.sh ...
+# 无论走哪条，通道抖动（TLS handshake timeout 等）都靠下面的重试兜住。
 set -uo pipefail
-CTX="${CTX:-prod-home-tunnel}"
+CTX="${CTX:-prod-home}"
 RETRY="${RETRY:-4}"
 
 run_kubectl() {

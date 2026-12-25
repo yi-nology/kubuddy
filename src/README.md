@@ -31,7 +31,7 @@ features:
 
 <div class="home-punch"><strong>「KuBuddy 是 Kuboard v4 的 Go 复刻与演进版」</strong>—— 对打契约与上游完全一致，路由、菜单、资源模型逐条对齐；品牌、版本体系与发布链路全部独立。</div>
 
-<div class="home-install"><span class="prompt">▸</span>git clone --branch v0.5.0 https://github.com/yi-nology/kubuddy-service.git && cd kubuddy-service && make build</div>
+<div class="home-install"><span class="prompt">▸</span>git clone --branch v0.5.3 https://github.com/yi-nology/kubuddy-service.git && cd kubuddy-service && make build</div>
 
 <div class="home-links">
   <a class="chip" href="/kubuddy/guide/quickstart.html">五分钟上手</a>
@@ -96,14 +96,14 @@ Agent 对集群的每次变更，都落在这条闭环上：
 
 ```bash
 # 1. 服务端
-git clone --branch v0.5.0 https://github.com/yi-nology/kubuddy-service.git
+git clone --branch v0.5.3 https://github.com/yi-nology/kubuddy-service.git
 cd kubuddy-service
 make build                       # 产出 bin/kubuddy
 # 配置数据库与初始管理员密码后启动，详见五分钟上手
 ./bin/kubuddy -config etc/config.yaml
 
 # 2. 在另一个终端，回到工作区根目录构建控制台
-git clone --branch v0.5.0 https://github.com/yi-nology/kubuddy-frontend.git
+git clone --branch v0.5.3 https://github.com/yi-nology/kubuddy-frontend.git
 cd kubuddy-frontend
 pnpm install && pnpm build:ele   # 产出 apps/web-ele/dist
 ```

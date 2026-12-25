@@ -2,6 +2,24 @@
   "$comment": "跨仓版本清单 —— 站点版本页的单一真相源。每个条目记录一次发布的三仓版本号、上游基线与亮点；逐仓的详细变更在各自仓的 CHANGELOG.md 里，本文件不复制，避免漂移。",
   "releases": [
     {
+      "version": "v0.5.3",
+      "date": "2026-12-25",
+      "upstreamBaseline": "v4.3.3.0",
+      "repos": {
+        "service": "v0.5.3",
+        "frontend": "v0.5.3",
+        "site": "v0.5.3",
+        "go": "go/v0.7.0"
+      },
+      "summary": "依赖升级与观察凭据资源树版本：oekit 升至站点 latest 并清理 kitexotel 弃用接口，观察凭据新增 Deployment 归属的资源树查询，Go SDK 同步支持。",
+      "highlights": [
+        "依赖：oekit/pkg 升至 v0.90.0、hertz v0.22.3、kitex v0.14.1、kitexotel v0.7.20、nns v0.18.0；kitexotel 的弃用 tracing options 迁移为 tracing suite；k8s.io/* 升至 v0.38.0 并接入 Helm fork，解除 #77 阻塞。",
+        "观察凭据：scope.resources 可按需放行 replicasets、pods、events 与 services；ReplicaSet/Pod/Event 只按 ownerReference / involvedObject 收敛到目标 Deployment，Service 按 Pod 选择器归属且排除共享其它工作负载的 Service。name 为精确过滤，支持分页，过滤后总量上限 1000 条，Pod 每 Deployment 上限 100 个。",
+        "脱敏与兼容：资源树只返回核对所需字段，不返回 sidecar、env、volume、secret 引用或原始对象；旧策略不写 resources 时保持 deployments-only。Go SDK 的离线签发工具与默认版本标识同步至 go/v0.7.0。",
+        "控制台与官网同轨至 v0.5.3；控制台沿用 v0.5.2 功能并合入非破坏性依赖更新。"
+      ]
+    },
+    {
       "version": "v0.5.2",
       "date": "2026-12-25",
       "upstreamBaseline": "v4.3.3.0",

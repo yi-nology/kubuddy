@@ -5,10 +5,10 @@ description: 复用 NNS 与 Kitex 查询集群、缓存和变更计划，为发�
 
 # Go SDK 服务接入
 
-Go 1.26 及以上版本可使用 [KuBuddy Go SDK v0.5.0](https://github.com/yi-nology/kubuddy-sdk/releases/tag/go/v0.5.0)。
+Go 1.26 及以上版本可使用 [KuBuddy Go SDK go/v0.7.0](https://github.com/yi-nology/kubuddy-sdk/releases/tag/go/v0.7.0)。
 
 ```bash
-go get github.com/yi-nology/kubuddy-sdk/go@v0.5.0
+go get github.com/yi-nology/kubuddy-sdk/go@v0.7.0
 ```
 
 按服务需要选择入口。
@@ -44,7 +44,7 @@ for cluster, err := range reader.IterClusters(ctx, rpc.ClusterQuery{
 
 ## 为发布中心签发观察凭据
 
-先让所有 KuBuddy 服务端副本升级至 v0.5.0。每项授权只允许一个集群、一个命名空间及最多 32 个 Deployment。把实际集群信息写入 `scope.json`，其中 `targets` 的键是 Deployment 名，值是要核对的容器名。
+先让所有 KuBuddy 服务端副本升级至 v0.5.3。每项授权只允许一个集群、一个命名空间及最多 32 个 Deployment。把实际集群信息写入 `scope.json`，其中 `targets` 的键是 Deployment 名，值是要核对的容器名。
 
 ```json
 {
@@ -56,8 +56,10 @@ for cluster, err := range reader.IterClusters(ctx, rpc.ClusterQuery{
 }
 ```
 
+服务端 v0.5.3 起，可在 `scope.json` 中增加 `resources` 按需放行资源树：`replicasets`、`pods`、`events` 与 `services`。ReplicaSet、Pod、Event 按 ownerReference / involvedObject 归属到目标 Deployment；Service 必须用非空选择器命中目标 Pod 且不命中同命名空间的非目标 Pod。省略该字段时仍只允许 Deployment 核对。
+
 ```bash
-go install github.com/yi-nology/kubuddy-sdk/go/cmd/kubuddy-observer@v0.5.0
+go install github.com/yi-nology/kubuddy-sdk/go/cmd/kubuddy-observer@v0.7.0
 
 # 仅适用于首次初始化。已有策略时按下文的追加方式操作。
 kubuddy-observer issue -init -scope scope.json -ttl 720h -out first
@@ -135,7 +137,7 @@ kubuddy-observer verify -policy retired/policy.json -scope scope.json -client ne
 
 ## 参考
 
-- [可编译的 Go 适配示例](https://github.com/yi-nology/kubuddy-sdk/blob/go/v0.5.0/go/examples/integration/service.go)
-- [SDK 接入、错误处理与迁移](https://github.com/yi-nology/kubuddy-sdk/blob/go/v0.5.0/go/SERVICE_INTEGRATION.md)
-- [服务端策略、挂载和权限说明](https://github.com/yi-nology/kubuddy-service/blob/v0.5.0/docs/deployment-observer.md)
-- [v0.5.0 版本与升级](/kubuddy/guide/versions.html)
+- [可编译的 Go 适配示例](https://github.com/yi-nology/kubuddy-sdk/blob/go/v0.7.0/go/examples/integration/service.go)
+- [SDK 接入、错误处理与迁移](https://github.com/yi-nology/kubuddy-sdk/blob/go/v0.7.0/go/SERVICE_INTEGRATION.md)
+- [服务端策略、挂载和权限说明](https://github.com/yi-nology/kubuddy-service/blob/v0.5.3/docs/deployment-observer.md)
+- [版本与升级](/kubuddy/guide/versions.html)

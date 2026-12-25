@@ -17,7 +17,7 @@ KuBuddy 的 K8s 部署清单在**本仓**的 `deploy/` 目录下，版本与官�
 
 - **二进制**。[服务端 v0.5.3 发布页](https://github.com/yi-nology/kubuddy-service/releases/tag/v0.5.3)提供 Linux AMD64、Linux ARM64 和 macOS ARM64 产物。下载后使用同页的 [SHA-256 校验文件](https://github.com/yi-nology/kubuddy-service/releases/download/v0.5.3/kubuddy-checksums.txt)核对所选文件。
 - **容器**。多架构镜像为 `ghcr.io/yi-nology/kubuddy-service:v0.5.3`。可在镜像构建记录的附件中查看镜像清单和固定摘要的部署样例；Actions 附件有保留期限。过期后可用[渲染脚本](https://github.com/yi-nology/kubuddy-service/blob/v0.5.3/scripts/render-deploy-manifest.sh)和对应版本的镜像摘要重新生成样例。
-- **控制台**。按[安装指南](/kubuddy/guide/quickstart.html)构建与服务端匹配的前端静态文件。
+- **控制台**。可从[控制台 v0.5.3 发布页](https://github.com/yi-nology/kubuddy-frontend/releases/tag/v0.5.3)下载 ZIP 与 SHA-256 校验文件，也可按[安装指南](/kubuddy/guide/quickstart.html)构建与服务端匹配的前端静态文件。
 
 ::: warning 使用部署样例前
 样例包含环境相关的存储卷、命名空间和口令占位符。先按目标环境调整，配置数据库与服务发现，并使用 Secret 注入凭据。不要直接应用原始样例。

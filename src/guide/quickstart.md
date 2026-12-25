@@ -59,11 +59,16 @@ database:
 
 ## 2. 安装控制台前端
 
-[控制台 v0.5.3 发布页](https://github.com/yi-nology/kubuddy-frontend/releases/tag/v0.5.3)对应同名的源码标签，对应 Actions 运行的附件提供 `kubuddy-frontend-dist` 构建产物。首次安装时使用空的 `public/` 目录。升级已有部署时，先备份旧目录并在新目录验证构建结果，再切换目录。
+从[控制台 v0.5.3 发布页](https://github.com/yi-nology/kubuddy-frontend/releases/tag/v0.5.3)下载 [ZIP](https://github.com/yi-nology/kubuddy-frontend/releases/download/v0.5.3/kubuddy-frontend-v0.5.3.zip) 和 [SHA-256 校验文件](https://github.com/yi-nology/kubuddy-frontend/releases/download/v0.5.3/kubuddy-frontend-v0.5.3.zip.sha256)。首次安装时在服务端仓库的根目录执行以下命令，确保 `public/` 为空。升级已有部署时先备份旧目录，验证新版本后再切换。
+
+```bash
+shasum -a 256 -c kubuddy-frontend-v0.5.3.zip.sha256 &&
+  unzip kubuddy-frontend-v0.5.3.zip -d public
+```
 
 ### 从源码构建
 
-在工作区根目录构建与服务端同版本的控制台源码。
+也可以在工作区根目录重新构建同版本控制台。
 
 ```bash
 git clone --branch v0.5.3 https://github.com/yi-nology/kubuddy-frontend.git

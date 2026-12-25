@@ -6,12 +6,13 @@
  * data/releases.json 里最新一条的 repos.site 对齐 ——
  * 否则版本页会显示一个站点自己都不认的版本号。
  *
- * 校验四件事：
+ * 校验五件事：
  *   1. package.json 的 version == data/releases.json 最新一条的 repos.site；
  *   2. 当前 HEAD 若落在某个 tag 上，该 tag 与 version 相同；
  *   3. --tag <tag> 显式指定时，该 tag 与 version 相同；
  *   4. **跨仓对账**：data/releases.json 最新一条的 upstreamBaseline ==
  *      服务端 pkg/version/version.go 的 UpstreamVersion 常量。
+ *   5. 首页、快速入门和 SDK 文档的安装命令使用版本清单中对应仓库的标签。
  *
  * 第 4 条说明：上游基线是「本版对齐上游 Kuboard 的哪个发布」，
  * 真相源在服务端常量（pkg/version.UpstreamVersion），站点这一份是**展示用副本**。
@@ -51,10 +52,41 @@ const manifest = JSON.parse(
 );
 const releases = manifest.releases ?? [];
 
+// 只核对当前安装示例，保留迁移说明和最低兼容版本中的历史标签。
+function checkInstallVersions(repos) {
+  const check = (path, pattern, expected) => {
+    const contents = readFileSync(join(SITE, path), 'utf8');
+    const matches = [...contents.matchAll(pattern)];
+    if (!expected || !matches.length) {
+      fail(`${path} 缺少安装示例或对应的发布标签（${pattern.source}）`);
+      return;
+    }
+    for (const [command, actual] of matches) {
+      if (actual !== expected) {
+        fail(`${path} 中的 ${command} 应使用 ${expected}`);
+      }
+    }
+  };
+  for (const path of ['src/README.md', 'src/guide/quickstart.md']) {
+    for (const repo of ['service', 'frontend']) {
+      const clone = new RegExp(`git clone --branch (\\S+) https://github\\.com/yi-nology/kubuddy-${repo}\\.git`, 'g');
+      check(path, clone, repos[repo]);
+    }
+  }
+  const sdk = 'src/guide/sdk.md';
+  const moduleVersion = repos.go?.replace(/^go\//, '');
+  check(sdk, /go get github\.com\/yi-nology\/kubuddy-sdk\/go@(\S+)/g, moduleVersion);
+  check(sdk, /go install github\.com\/yi-nology\/kubuddy-sdk\/go\/cmd\/kubuddy-observer@(\S+)/g, moduleVersion);
+  check(sdk, /kubuddy-sdk\/(?:blob|releases\/tag)\/(go\/[^/)\s]+)/g, repos.go);
+}
+
 if (releases.length === 0) {
   fail('data/releases.json 里没有 releases');
 } else {
   const latest = releases[0];
+  // 产品补丁可单独发布。此时安装说明仍指向最近一次发布的 Go 模块。
+  const go = releases.find((release) => release.repos?.go)?.repos.go;
+  checkInstallVersions({ ...latest.repos, go });
   // package.json 用 npm 惯例（不带 v），版本清单用 tag 惯例（带 v）⇒ 比较前统一去前缀
   const siteVersion = String(latest.repos?.site ?? '').replace(/^v/, '');
   if (siteVersion !== version) {

@@ -15,13 +15,15 @@ KuBuddy 的 K8s 部署清单在**本仓**的 `deploy/` 目录下，版本与官�
 
 ## 选择部署方式
 
-服务端[发布页](https://github.com/yi-nology/kubuddy-service/releases)提供 Linux AMD64、Linux ARM64 和 macOS ARM64 二进制。多架构容器镜像为 `ghcr.io/yi-nology/kubuddy-service:v0.5.0`。[镜像清单](https://github.com/yi-nology/kubuddy-service/releases/download/v0.5.0/image-manifest.json)、[固定摘要的部署样例](https://github.com/yi-nology/kubuddy-service/releases/download/v0.5.0/kuboard-v0.5.0.yaml) 和 [SHA-256 校验文件](https://github.com/yi-nology/kubuddy-service/releases/download/v0.5.0/kubuddy-image-checksums.txt) 均随服务端发布。前端静态资源可从[控制台发布页](https://github.com/yi-nology/kubuddy-frontend/releases/tag/v0.5.0)单独获取。
+- **二进制**。[服务端 v0.5.3 发布页](https://github.com/yi-nology/kubuddy-service/releases/tag/v0.5.3)提供 Linux AMD64、Linux ARM64 和 macOS ARM64 产物。下载后使用同页的 [SHA-256 校验文件](https://github.com/yi-nology/kubuddy-service/releases/download/v0.5.3/kubuddy-checksums.txt)核对所选文件。
+- **容器**。多架构镜像为 `ghcr.io/yi-nology/kubuddy-service:v0.5.3`。可在镜像构建记录的附件中查看镜像清单和固定摘要的部署样例；Actions 附件有保留期限。过期后可用[渲染脚本](https://github.com/yi-nology/kubuddy-service/blob/v0.5.3/scripts/render-deploy-manifest.sh)和对应版本的镜像摘要重新生成样例。
+- **控制台**。按[安装指南](/kubuddy/guide/quickstart.html)构建与服务端匹配的前端静态文件。
 
 ::: warning 使用部署样例前
 样例包含环境相关的存储卷、命名空间和口令占位符。先按目标环境调整，配置数据库与服务发现，并使用 Secret 注入凭据。不要直接应用原始样例。
 :::
 
-v0.5.0 使用 `-config /app/etc/config.yaml`。从旧版升级时同步更换 Deployment 命令并在 PVC 准备好新配置，详见[版本与升级](/kubuddy/guide/versions.html)。以下脚本适用于静态二进制和 PVC 部署。
+从 v0.5.0 起使用 `-config /app/etc/config.yaml`。从旧版升级时同步更换 Deployment 命令并在 PVC 准备好新配置，详见[版本与升级](/kubuddy/guide/versions.html)。以下脚本适用于静态二进制和 PVC 部署。
 
 ## PVC 部署
 
